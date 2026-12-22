@@ -298,6 +298,14 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .jk .d{color:var(--txt);margin:8px 0 20px}
 .jk .chips button[aria-pressed=true]{background:var(--ink);color:#fff}
 .trl{width:100%;height:auto;display:block}
+.fk{fill:none;stroke:#F2EFE7;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.jk2{fill:none;stroke:#1d1d1f;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#chay{transition:transform .45s cubic-bezier(.4,0,.2,1),opacity .4s}
+.lg{transform-box:fill-box;transform-origin:50% 0%}
+.walk .lg1,.yard.raking .rk1{animation:step .22s ease-in-out infinite alternate}
+.walk .lg2,.yard.raking .rk2{animation:step .22s ease-in-out infinite alternate-reverse}
+@keyframes step{from{transform:rotate(-16deg)}to{transform:rotate(16deg)}}
+#jarm{transform-box:fill-box;transform-origin:50% 0%}
 .trl .box{transition:transform .65s cubic-bezier(.3,1.25,.5,1),opacity .35s}
 .trl .box.off{opacity:0}
 .big{font-size:clamp(40px,6vw,64px);font-weight:700;letter-spacing:-.05em;line-height:1;margin-top:14px}
@@ -313,7 +321,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   <div class="jk">
     <div><h3>What's going?</h3><p class="d">Tap everything that needs to leave.</p><div class="chips" id="jchips"></div></div>
     <div>
-      <svg class="trl" viewBox="0 0 420 230" role="img" aria-label="A utility trailer that fills with junk as you pick items">
+      <svg class="trl" viewBox="0 0 480 230" role="img" aria-label="A utility trailer that fills with junk as you pick items">
         <defs>
           <linearGradient id="stl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b5e64"/><stop offset=".5" stop-color="#2c2e33"/><stop offset="1" stop-color="#16181b"/></linearGradient>
           <radialGradient id="tir" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#3a3c41"/><stop offset=".8" stop-color="#1c1d20"/><stop offset="1" stop-color="#0b0c0e"/></radialGradient>
@@ -332,6 +340,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
           <linearGradient id="cpt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b4a387"/><stop offset="1" stop-color="#7b6c59"/></linearGradient>
           <filter id="bl" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="4"/></filter>
           <filter id="ish" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="#000" flood-opacity=".22"/></filter>
+          <filter id="wob3"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
         </defs>
         <ellipse cx="215" cy="206" rx="185" ry="6" fill="#000" opacity=".2" filter="url(#bl)"/>
         <g id="load" filter="url(#ish)"></g>
@@ -346,6 +355,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
         <g><circle cx="178" cy="182" r="22" fill="url(#tir)"/><circle cx="178" cy="182" r="11" fill="url(#rim)"/><circle cx="178" cy="182" r="3.5" fill="#55585e"/></g>
         <g><circle cx="226" cy="182" r="22" fill="url(#tir)"/><circle cx="226" cy="182" r="11" fill="url(#rim)"/><circle cx="226" cy="182" r="3.5" fill="#55585e"/></g>
         <path d="M150 160a28 20 0 0 1 104 0" fill="none" stroke="#2c2e33" stroke-width="4"/>
+        <g transform="translate(448 0)" aria-hidden="true"><ellipse cx="0" cy="206" rx="18" ry="3" fill="#000" opacity=".12"/><g filter="url(#wob3)">
+          <path class="jk2" d="M0 168L-11 205M0 168L11 205"/><path class="jk2" d="M0 132V168"/>
+          <g id="jarm"><path class="jk2" d="M0 138L-13 161M0 138L12 161"/></g>
+          <circle class="jk2" cx="0" cy="119" r="11"/>
+          <path d="M-11 116Q0 99 11 116Z" fill="#C4913F"/><path class="jk2" d="M-11 116Q0 99 11 116Z" style="stroke-width:2.4"/><circle cx="0" cy="102" r="3.6" fill="#C4913F" stroke="#1d1d1f" stroke-width="2"/>
+          <circle cx="-4" cy="121" r="1.6" fill="#1d1d1f"/><circle cx="4" cy="121" r="1.6" fill="#1d1d1f"/><path class="jk2" d="M-4.5 126q4.5 3.5 9 0" style="stroke-width:2"/>
+        </g></g>
       </svg>
       <div class="big" id="jl">Empty.</div>
       <p class="cap" id="jc">Pick a few things to see the load.</p>
@@ -442,6 +458,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
         <pattern id="msh2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v6" stroke="#8a8e94" stroke-width=".9" opacity=".7"/></pattern>
         <pattern id="mow" width="60" height="40" patternUnits="userSpaceOnUse"><rect width="30" height="40" fill="#3d4f2e"/><rect x="30" width="30" height="40" fill="#34442a"/></pattern>
         <filter id="sb" x="-30%" y="-300%" width="160%" height="700%"><feGaussianBlur stdDeviation="4"/></filter>
+        <filter id="wob2"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter>
       </defs>
       <g class="sun"><circle cx="520" cy="66" r="54" fill="url(#sg)"/><circle cx="520" cy="66" r="16" fill="#f3c76a"/></g>
       <rect x="0" y="200" width="600" height="40" fill="url(#gr)"/>
@@ -450,6 +467,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
       <g id="deb"></g>
       <g id="tufts"></g>
       <g class="rig off" id="rigB"><ellipse cx="412" cy="201" rx="188" ry="6" fill="#000" opacity=".55" filter="url(#sb)"/><rect x="232" y="141" width="186" height="5" rx="2" fill="#2a2c30"/></g>
+      <g id="chay" style="transform:translate(568px,50px) scale(0.75)" aria-hidden="true"><g filter="url(#wob2)">
+        <path class="fk lg lg1" d="M0 125L-12 200"/><path class="fk lg lg2" d="M0 125L12 200"/><path class="fk" d="M0 44V125"/>
+        <path id="cA" class="fk" d="M0 56L-14 102"/><path id="cB" class="fk" d="M0 56L14 102"/>
+        <circle class="fk" cx="0" cy="30" r="13"/>
+        <path d="M-13 27Q0 6 13 27Z" fill="#C4913F"/><path class="fk" d="M-13 27Q0 6 13 27Z" style="stroke-width:2.4"/><circle cx="0" cy="10" r="4" fill="#C4913F" stroke="#F2EFE7" stroke-width="2"/>
+        <circle cx="-4.5" cy="32" r="1.8" fill="#F2EFE7"/><circle cx="4.5" cy="32" r="1.8" fill="#F2EFE7"/><path class="fk" d="M-5 38q5 4 10 0" style="stroke-width:2"/>
+      </g></g>
       <g id="pcs"></g>
       <g class="rig off" id="rigF">
         <rect x="228" y="164" width="194" height="10" rx="2" fill="url(#st2)"/>
@@ -461,7 +485,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
         <path d="M420 170h28" stroke="#3a3c41" stroke-width="5" stroke-linecap="round"/>
         <g class="whl"><circle cx="325" cy="185" r="15" fill="url(#tr2)"/><circle cx="325" cy="185" r="7" fill="url(#rm2)"/><path d="M325 179v12M319 185h12" stroke="#55585e" stroke-width="2"/></g>
         <path d="M446 176V146a6 6 0 0 1 6-6h58v-22a10 10 0 0 1 10-10h24a10 10 0 0 1 8.5 4.6l14 25.4h22a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8z" fill="url(#pt)"/>
-        <path d="M519 116h24a4 4 0 0 1 3.5 2.1l11 19.9H519z" fill="url(#gl)"/><path d="M527 116l-6 22h7l6-22z" fill="#fff" opacity=".35"/>
+        <path d="M519 116h24a4 4 0 0 1 3.5 2.1l11 19.9H519z" fill="url(#gl)"/><path d="M527 116l-6 22h7l6-22z" fill="#fff" opacity=".35"/><g aria-hidden="true"><circle cx="535" cy="128" r="6" fill="none" stroke="#1d1d1f" stroke-width="2"/><path d="M529 126q6-10 12 0z" fill="#C4913F" stroke="#1d1d1f" stroke-width="1.6"/><path d="M540 125q5 1 7 3" stroke="#1d1d1f" stroke-width="1.6" fill="none"/></g>
         <path d="M450 146h60M446 158h146" stroke="rgba(255,255,255,.28)" stroke-width="1.5"/><path d="M450 166h140" stroke="rgba(0,0,0,.22)" stroke-width="1.5"/>
         <path d="M517 141v30M558 141v28" stroke="rgba(0,0,0,.3)" stroke-width="1.2"/><rect x="538" y="146" width="9" height="3" rx="1.5" fill="#6e4b18"/>
         <rect x="445" y="146" width="4" height="11" rx="1" fill="#d23b2f"/>
@@ -471,7 +495,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
         <g class="whl"><circle cx="480" cy="182" r="18" fill="url(#tr2)"/><circle cx="480" cy="182" r="9" fill="url(#rm2)"/><path d="M480 175v14M473 182h14" stroke="#55585e" stroke-width="2"/></g>
         <g class="whl"><circle cx="570" cy="182" r="18" fill="url(#tr2)"/><circle cx="570" cy="182" r="9" fill="url(#rm2)"/><path d="M570 175v14M563 182h14" stroke="#55585e" stroke-width="2"/></g>
       </g>
-      <g id="rake"><path d="M10 94l38 102" stroke="url(#wd)" stroke-width="5" stroke-linecap="round"/><rect x="44" y="186" width="7" height="9" rx="2" fill="#9a9ca1" transform="rotate(-20 47 190)"/><path id="tines" d="" stroke="#c3c6cb" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M28 204q20-8 42 0" stroke="#9a9ca1" stroke-width="2" fill="none"/></g>
+      <g id="rake"><g filter="url(#wob2)" aria-hidden="true" transform="translate(8 30) scale(.85)">
+        <path class="fk lg rk1" d="M-8 130L-20 200"/><path class="fk lg rk2" d="M-8 130L4 200"/><path class="fk" d="M-8 52V130"/>
+        <path class="fk" d="M-8 64L16 110M-8 64L22 126"/>
+        <circle class="fk" cx="-8" cy="38" r="12"/>
+        <path d="M-20 35Q-8 16 4 35Z" fill="#C4913F"/><path class="fk" d="M-20 35Q-8 16 4 35Z" style="stroke-width:2.4"/><path class="fk" d="M2 33q10 1 15 5q-8 2-16 0" style="stroke-width:2.4"/>
+        <circle cx="-12" cy="40" r="1.8" fill="#F2EFE7"/><circle cx="-4" cy="40" r="1.8" fill="#F2EFE7"/><path class="fk" d="M-12 46q4 3.5 8 0" style="stroke-width:2"/>
+      </g><path d="M10 94l38 102" stroke="url(#wd)" stroke-width="5" stroke-linecap="round"/><rect x="44" y="186" width="7" height="9" rx="2" fill="#9a9ca1" transform="rotate(-20 47 190)"/><path id="tines" d="" stroke="#c3c6cb" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M28 204q20-8 42 0" stroke="#9a9ca1" stroke-width="2" fill="none"/></g>
       <g id="csaw" opacity="0">
         <rect x="-5" y="0" width="10" height="86" rx="5" fill="url(#bar)"/>
         <rect class="chain" x="-6" y="-1" width="12" height="88" rx="6" fill="none" stroke="#2a2c30" stroke-width="1.6" stroke-dasharray="2.5 2"/>
@@ -775,7 +805,12 @@ function drawJ(){let p=0;const placed=[];
     placed.push({x:j[2],w:j[3],top:bot-j[4]});el.classList.remove('off');el.style.transform=`translateY(${bot-150}px)`});
   p=Math.min(100,p);$('jm').style.width=p+'%';const L=p==0?['Empty.','Pick a few things to see the load.']:p<=25?['Pickup bed.','Small load. Usually a quick in and out.']:p<=55?['Half trailer.','A solid load. One trip.']:p<85?['Most of a trailer.','Big cleanout energy.']:['Full trailer.','Whole garage territory. We got it.'];
   $('jl').textContent=L[0];$('jc').textContent=L[1];}
-$('jchips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;jsel.has(i)?jsel.delete(i):jsel.add(i);b.setAttribute('aria-pressed',jsel.has(i));drawJ()});
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function tossIn(i){if(RM)return;const el=$('bx'+i),j=junk[i];const fy=parseFloat((el.style.transform.match(/-?[\d.]+/)||[0])[0]);const cxI=j[2]+j[3]/2,cyI=150-j[4]/2,dx=429-cxI,dy=116-cyI;
+  el.style.transformOrigin=`${cxI}px ${cyI}px`;
+  $('jarm').animate([{transform:'rotate(0deg)'},{transform:'rotate(-35deg)',offset:.3},{transform:'rotate(140deg)',offset:.55},{transform:'rotate(0deg)'}],{duration:720,easing:'ease-in-out'});
+  el.animate([{transform:`translate(${dx}px,${dy}px) scale(.3)`,opacity:0},{transform:`translate(${dx}px,${dy}px) scale(.35)`,opacity:1,offset:.1},{transform:`translate(${dx*.5}px,${Math.min(dy,fy)-60}px) scale(.8) rotate(-10deg)`,opacity:1,offset:.5},{transform:`translateY(${fy}px)`,opacity:1}],{duration:760,easing:'cubic-bezier(.3,.6,.4,1)',delay:330,fill:'backwards'})}
+$('jchips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;const add=!jsel.has(i);add?jsel.add(i):jsel.delete(i);b.setAttribute('aria-pressed',jsel.has(i));drawJ();if(add)tossIn(i)});
 
 const SV='http://www.w3.org/2000/svg',Y=$('yard');
 const SEG=[[70,190],[180,300],[290,410],[400,510]];
@@ -795,11 +830,21 @@ $('cuts').innerHTML=cx.map((x,i)=>`<line class="cutl" id="cl${i}" x1="${x}" y1="
 function spread(){pcs.forEach((p,k)=>{let off=0,rot=0;for(let c=0;c<3;c++)if(cutDone[c]&&k>c)off+=16;if(cuts==3)rot=[-3,2,-2,3][k];p.style.transform=`translateX(${off}px) rotate(${rot}deg)`})}
 function dust(x,y,n,col,dx){const d=$('dust');for(let k=0;k<n;k++){const c=document.createElementNS(SV,'circle');c.setAttribute('cx',x+(Math.random()*10-5));c.setAttribute('cy',y+Math.random()*30);c.setAttribute('r',1.2+Math.random()*2.4);c.setAttribute('fill',col||(Math.random()<.5?'#e6c48a':'#c9995a'));c.classList.add('dust');c.style.setProperty('--dx',(dx??(Math.random()*70-35))+'px');c.style.animationDelay=Math.random()*.25+'s';d.appendChild(c);setTimeout(()=>c.remove(),1400)}}
 let sawing=0;
+const chay=$('chay'),saw=$('csaw');let figX=568;
+const FK=0.75,FY=50;function arm(id,hx,hy){let lx=(hx-figX)/FK,ly=(hy-FY)/FK-56;const d=Math.hypot(lx,ly),m=66;if(d>m){lx*=m/d;ly*=m/d}$(id).setAttribute('d',`M0 56L${lx.toFixed(1)} ${(56+ly).toFixed(1)}`)}
+function idle(){$('cA').setAttribute('d','M0 56L-14 102');$('cB').setAttribute('d','M0 56L14 102')}
+function walk(nx,ms){const far=Math.abs(nx-figX)>4;figX=nx;chay.style.transition=`transform ${ms||450}ms cubic-bezier(.4,0,.2,1),opacity .4s`;chay.style.transform=`translate(${nx}px,${FY}px) scale(${FK})`;if(far){chay.classList.add('walk');setTimeout(()=>chay.classList.remove('walk'),ms||450)}}
+function sawRun(x){const t0=performance.now(),D=950,ez=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+  function f(now){const t=Math.min(1,(now-t0)/D);let y,o,dx=0;
+    if(t<.22){const u=ez(t/.22);y=-40+66*u;o=u}else if(t<.68){const u=ez((t-.22)/.46);y=26+86*u;o=1;dx=2*u}else{const u=ez((t-.68)/.32);y=112-92*u;o=1-u;dx=2-2*u}
+    const sx=x+dx;saw.style.transform=`translate(${sx}px,${y}px)`;saw.style.opacity=o;arm('cA',sx+38,y-20);arm('cB',sx+4,y-50);
+    if(t<1)requestAnimationFrame(f);else{saw.style.opacity=0;idle()}}
+  requestAnimationFrame(f)}
 function cut(i){if(cutDone[i]||sawing)return;sawing=1;cutDone[i]=1;$('cl'+i).classList.add('gone');$('ht'+i).classList.add('gone');const x=cx[i];
-  $('csaw').animate([{transform:`translate(${x}px,-40px)`,opacity:0},{transform:`translate(${x}px,26px)`,opacity:1,offset:.22},{transform:`translate(${x+2}px,112px)`,opacity:1,offset:.68},{transform:`translate(${x}px,20px)`,opacity:0}],{duration:950,easing:'cubic-bezier(.45,0,.55,1)'});
-  setTimeout(()=>dust(x,140,22),300);
-  setTimeout(()=>{cuts++;pcs[i].querySelector('.fr').classList.add('show');pcs[i+1].querySelector('.fl').classList.add('show');spread();$('ys').textContent=`${cuts} of 3 cuts`;sawing=0;
-    if(cuts==3){$('yt').textContent='Cut to size. Now haul it.';$('ys').textContent='Cut';$('haul').hidden=false;tiles[0].classList.add('on')}},620)}
+  walk(x+78);
+  setTimeout(()=>{sawRun(x);setTimeout(()=>dust(x,140,22),300);
+    setTimeout(()=>{cuts++;pcs[i].querySelector('.fr').classList.add('show');pcs[i+1].querySelector('.fl').classList.add('show');spread();$('ys').textContent=`${cuts} of 3 cuts`;sawing=0;
+      if(cuts==3){$('yt').textContent='Cut to size. Now haul it.';$('ys').textContent='Cut';$('haul').hidden=false;tiles[0].classList.add('on')}},620)},480)}
 $('cuts').addEventListener('click',e=>{const h=e.target.closest('.hot');if(h)cut(+h.dataset.i)});
 $('cuts').addEventListener('keydown',e=>{const h=e.target.closest('.hot');if(h&&(e.key=='Enter'||e.key==' ')){e.preventDefault();cut(+h.dataset.i)}});
 const dpos=[[34,1],[80,0],[126,2],[176,1],[222,0],[268,2],[318,1],[364,0],[412,2],[458,1],[506,0],[552,2]];
@@ -811,12 +856,17 @@ const rigs=[$('rigB'),$('rigF')];
 $('haul').addEventListener('click',()=>{$('haul').hidden=true;$('yt').textContent='Truck is here.';Y.classList.add('drive');
   rigs.forEach(r=>r.classList.remove('off'));
   setTimeout(()=>{Y.classList.remove('drive');$('yt').textContent='Loading up.';Y.classList.add('loaded');
-    [0,1,3,2].forEach((k,n)=>setTimeout(()=>{const p=pcs[k];const T=[[138,-9.5,-4],[88,-9.5,3],[-35,-40,-6],[-67,-9.5,5]][k];p.classList.add('lift');p.style.transform=`translate(${T[0]}px,${T[1]-34}px) scale(.5) rotate(${T[2]*2}deg)`;setTimeout(()=>p.style.transform=`translate(${T[0]}px,${T[1]}px) scale(.5) rotate(${T[2]}deg)`,330)},n*380));
+    [0,1,3,2].forEach((k,n)=>setTimeout(()=>{const p=pcs[k];const T=[[138,-9.5,-4],[88,-9.5,3],[-35,-40,-6],[-67,-9.5,5]][k];const c=(SEG[k][0]+SEG[k][1])/2,pos=c+k*16;
+      walk(pos+58,300);setTimeout(()=>{arm('cA',pos+22,134);arm('cB',pos-6,138)},300);
+      setTimeout(()=>{p.classList.add('lift');p.style.transform=`translate(${T[0]}px,${T[1]-34}px) scale(.5) rotate(${T[2]*2}deg)`;arm('cA',c+T[0]+14,161+T[1]-40);arm('cB',c+T[0]-10,161+T[1]-44);
+        setTimeout(()=>{p.style.transform=`translate(${T[0]}px,${T[1]}px) scale(.5) rotate(${T[2]}deg)`;idle()},330)},380)},n*820));
+    setTimeout(()=>{chay.style.transform=`translate(${figX}px,${FY-24}px) scale(${FK})`;chay.style.opacity=0},4*820+250);
     setTimeout(()=>{$('yt').textContent='Hauled off.';Y.classList.add('drive');dust(300,186,10,'#6b6355',-50);dust(470,186,10,'#6b6355',-50);rigs.forEach(r=>r.classList.add('gone'));$('pcs').classList.add('gone');
-      setTimeout(()=>{Y.classList.remove('drive');$('ys').textContent='Hauled';tiles[1].classList.add('on');$('yt').textContent='Hauled off. Last step.';$('rakeb').hidden=false},1450)},4*380+700)},1350)});
+      setTimeout(()=>{Y.classList.remove('drive');$('ys').textContent='Hauled';tiles[1].classList.add('on');$('yt').textContent='Hauled off. Last step.';$('rakeb').hidden=false},1450)},4*820+700)},1350)});
 $('rakeb').addEventListener('click',()=>{$('rakeb').hidden=true;Y.classList.add('raking');requestAnimationFrame(()=>$('stripe').style.width='600px');$('yt').textContent='Raking it out.';
   setTimeout(()=>{Y.classList.add('raked');tiles[2].classList.add('on');$('yt').textContent='Like it never happened.';$('ys').textContent='Done';$('ys').classList.add('ok');$('yreset').hidden=false},1850)});
 $('yreset').addEventListener('click',()=>{Y.classList.remove('raking','raked','drive','loaded');cuts=0;cutDone.fill(0);
+  figX=568;chay.style.transition='none';chay.style.transform=`translate(568px,${FY}px) scale(${FK})`;chay.style.opacity=1;idle();chay.getBoundingClientRect();chay.style.transition='';
   pcs.forEach(p=>{p.classList.remove('lift');p.style.transform='';p.querySelectorAll('.face').forEach(f=>f.classList.remove('show'))});$('pcs').classList.remove('gone');
   rigs.forEach(r=>{r.style.transition='none';r.classList.remove('gone');r.classList.add('off');r.getBoundingClientRect();r.style.transition=''});
   $('stripe').style.transition='none';$('stripe').style.width='0px';$('stripe').getBoundingClientRect();$('stripe').style.transition='';
