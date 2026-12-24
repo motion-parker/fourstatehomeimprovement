@@ -245,8 +245,14 @@ function junkScene(el) {
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 30 }); scene.add(key);
   const rim = new THREE.DirectionalLight(0xfff3e0, 1.2); rim.position.set(-6, 4, -5); scene.add(rim);
 
-  const T = trailer(4.2, 2.0); scene.add(T.g); T.g.position.set(-.4, 0, 0);
+  const rig = new THREE.Group(); scene.add(rig);
+  const T = trailer(4.2, 2.0); rig.add(T.g); T.g.position.set(-.4, 0, 0);
+  const PK = pickup(); PK.beams.forEach((b) => (b.visible = false)); PK.spot.intensity = 0; PK.g.position.set(5.55, 0, 0); rig.add(PK.g);
+  const wheelsAll = [...PK.wheels, ...T.wheels];
+  const spin = (dx) => wheelsAll.forEach((w) => (w.rotation.z -= dx / .4 * (w.rotation.y ? -1 : 1)));
+  Object.assign(key.shadow.camera, { left: -9, right: 12, top: 7, bottom: -7 }); key.shadow.camera.updateProjectionMatrix();
   const cargo = new THREE.Group(); T.g.add(cargo);
+  let camX = -.2, camD = 0;
   camera.position.set(4.4, 2.7, 5.3); camera.lookAt(-.2, .9, -.3);
 
   const isaac = person({ shirt: 0x5d6168, pants: 0x34425a, hat: 'cap' });
@@ -313,8 +319,18 @@ function junkScene(el) {
   async function play() {
     for (;;) {
       for (const i of order) { await toss(i); await tw.wait(.25); }
-      await Promise.all([walkTo(tw, isaac, .9, -2.25, 2, 0), walkTo(tw, chay, -1.5, -2.25, 2, 0)]);
-      await tw.wait(3); clearAll(); await tw.wait(1.8);
+      await tw.wait(1.6);
+      // hop in the truck and haul it off
+      tw.add(1.4, (e) => { camX = -.2 + 3.4 * e; camD = 4.5 * e; });
+      await Promise.all([walkTo(tw, isaac, 6.0, -1.45, 2.4), walkTo(tw, chay, 5.3, -1.45, 2.4)]);
+      crew.forEach((q) => (q.g.visible = false)); await tw.wait(.5);
+      let lx = 0; await tw.add(2.8, (e) => { rig.position.x = 34 * e; spin(rig.position.x - lx); lx = rig.position.x; if (rnd() < .35) dust.emit(new THREE.Vector3(rig.position.x - 1, .05, 1.1), new THREE.Vector3(-1.2, .5, 0), .4, 0xcfc8bb, 1.4, .8); }, ease.in);
+      on.clear(); objs.forEach((o) => (o.visible = false)); dispatchEvent(new CustomEvent('junkstate', { detail: [] }));
+      tw.add(1.6, (e) => { camX = 3.2 - 3.4 * e; camD = 4.5 * (1 - e); });
+      rig.position.x = -36; lx = -36; await tw.add(2.6, (e) => { rig.position.x = -36 + 36 * e; spin(rig.position.x - lx); lx = rig.position.x; }, ease.out);
+      isaac.g.position.set(6.0, 0, -1.45); chay.g.position.set(5.3, 0, -1.45); crew.forEach((q) => (q.g.visible = true));
+      await Promise.all([walkTo(tw, isaac, .9, -2.25, 2.4, 0), walkTo(tw, chay, -1.5, -2.25, 2.4, 0)]);
+      await tw.wait(.6);
     }
   }
   let started = 0; new IntersectionObserver((es) => { if (es[0].isIntersecting && !started) { started = 1; setTimeout(play, 400); } }, { threshold: .35 }).observe(el);
@@ -322,8 +338,8 @@ function junkScene(el) {
   S.tick = (dt, t) => {
     tw.step(dt); dust.step(dt); crew.forEach((q) => q.pose(t));
     bv += (-bounce * 60 - bv * 9) * dt; bounce += bv * dt; T.g.position.y = bounce * .05; T.g.rotation.z = bounce * .01;
-    const ang = Math.sin(t * .22) * .12, rr = camera.aspect < 1.2 ? 9 : 7.6;
-    camera.position.set(-.2 + Math.sin(.68 + ang) * rr, 3.0, -.3 + Math.cos(.68 + ang) * rr); camera.lookAt(-.2, .95, -.4);
+    const ang = Math.sin(t * .22) * .12, rr = (camera.aspect < 1.2 ? 9 : 7.6) + camD;
+    camera.position.set(camX + Math.sin(.68 + ang) * rr, 3.0 + camD * .35, -.3 + Math.cos(.68 + ang) * rr); camera.lookAt(camX, .95, -.4);
   };
 }
 
