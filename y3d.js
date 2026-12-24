@@ -126,7 +126,9 @@ function pickup() {
   const beams = [];
   for (const z of [-.68, .68]) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.4, 7, 24, 1, true), beamMat); c.rotation.z = Math.PI / 2; c.position.set(2.6 + 3.5, 1.0, z); beams.push(c); g.add(c); }
   const spot = new THREE.SpotLight(0xfff0c8, 40, 18, .45, .6, 1.4); spot.position.set(2.6, 1.08, 0); spot.target.position.set(10, 0, 0); g.add(spot, spot.target);
-  return { g, wheels, beams, spot };
+  const doors = [];
+  for (const s of [-1, 1]) { const d = new THREE.Group(); d.position.set(1.04, 0, s * .95); d.add(box(1.38, .6, .05, M.paint, .03, -.69, .96, 0), box(1.3, .5, .03, M.glass, .02, -.69, 1.54, 0), box(.14, .03, .03, M.chrome, 0, -1.1, 1.12, s * .03)); g.add(d); doors.push({ g: d, s }); }
+  return { g, wheels, beams, spot, doors };
 }
 
 function chainsaw() {
@@ -313,13 +315,24 @@ function junkScene(el) {
   placePile();
   let carry = null;
   const carryUpdate = () => { if (!carry) return; const c = new THREE.Vector3(); carry.who.forEach((q) => c.add(q.g.position)); c.divideScalar(carry.who.length); if (carry.who.length === 1) { const q = carry.who[0]; c.x += Math.sin(q.g.rotation.y) * .5; c.z += Math.cos(q.g.rotation.y) * .5; } carry.o.position.set(c.x, carry.y, c.z); };
+  async function route(q, x, z, spd = 1.8, face = null, mode = 'walk', endMode = 'idle', lock = false) {
+    const sx = q.g.position.x, sz = q.g.position.z, x0 = rig.position.x - 2.65, x1 = rig.position.x + 8.2;
+    let cross = false;
+    if ((sz > 0) !== (z > 0)) { const t = sz / (sz - z), cx = sx + (x - sx) * t; cross = cx > x0 - .3 && cx < x1 + .3; }
+    if (cross) {
+      const back = Math.abs(sx - x0) + Math.abs(x - x0), front = Math.abs(sx - x1) + Math.abs(x - x1), wx = back <= front ? x0 - .55 : x1 + .55;
+      await walkTo(tw, q, wx, Math.sign(sz) * 1.6, spd); await walkTo(tw, q, wx, Math.sign(z) * 1.6, spd);
+    }
+    return walkTo(tw, q, x, z, spd, face, mode, endMode, lock);
+  }
+  const door = (s, open) => { const d = PK.doors.find((v) => v.s === s); return tw.add(.35, (e) => (d.g.rotation.y = s * 1.15 * (open ? e : 1 - e)), ease.inOut); };
   async function load(i) {
     const o = objs[i], f = items[i][2], both = heavy.has(i), slot = cargo.localToWorld(tgt(i).clone());
     const who = both ? crew : [turn++ % 2 ? chay : isaac];
     const half = f[0] / 2 + .28, p0 = o.position.clone();
     // walk up to the item and square up
-    if (both) await Promise.all([walkTo(tw, isaac, p0.x + half, p0.z, 1.6, -Math.PI / 2), walkTo(tw, chay, p0.x - half, p0.z, 1.6, Math.PI / 2)]);
-    else await walkTo(tw, who[0], p0.x, p0.z + .5, 1.6, Math.PI);
+    if (both) await Promise.all([route(isaac, p0.x + half, p0.z, 1.7, -Math.PI / 2), route(chay, p0.x - half, p0.z, 1.7, Math.PI / 2)]);
+    else await route(who[0], p0.x, p0.z + .5, 1.7, Math.PI);
     // bend, grab, lift
     who.forEach((q) => { q.mode = 'carry'; q.armA = -.5; q.cr = 0; });
     await tw.add(.35, (e) => who.forEach((q) => { q.cr = .7 * e; q.armA = -.5 - .2 * e; }));
@@ -327,7 +340,7 @@ function junkScene(el) {
     await tw.add(.45, (e) => { who.forEach((q) => { q.cr = .7 * (1 - e); q.armA = -.7 - .25 * e; }); o.position.y = carryY * e; o.rotation.y = yaw0 * (1 - e); }, ease.inOut);
     // carry it around to the side of the trailer it goes on
     carry = { o, who, y: carryY };
-    const side = slot.z < 0 ? -1 : 1, loadZ = side * (1.0 + f[2] / 2 + .32);
+    const side = slot.z < -.45 ? -1 : 1, loadZ = side * (1.0 + f[2] / 2 + .32);
     const path = [];
     const nowZ = (both ? (isaac.g.position.z + chay.g.position.z) / 2 : o.position.z);
     if (side < 0 && nowZ > -1) { const wx = -2.75 - (both ? half : .6); path.push([wx, 1.9 + (both ? 0 : 0)], [wx, -1.95 - f[2] / 2]); }
@@ -339,7 +352,7 @@ function junkScene(el) {
     if (!both) { const q = who[0]; await turnTo(tw, q, side > 0 ? Math.PI : 0, .25); q.g.position.set(slot.x, 0, loadZ + side * .5); }
     carryUpdate(); carry = null;
     // lift it over the rail and set it down
-    const st = o.position.clone(), clear = 1.24, dur = light.has(i) ? .55 : .9;
+    const st = o.position.clone(), clear = Math.max(1.24, slot.y + .95 - (PLACE[items[i][0]][2] || 0) * .5, slot.y + .45), dur = light.has(i) ? .55 : .9;
     await tw.add(dur, (e) => {
       who.forEach((q) => (q.armA = -.95 - .9 * Math.sin(Math.min(1, e * 1.4) * Math.PI / 2) + (e > .7 ? (e - .7) * 2.5 : 0)));
       const up = Math.min(1, e / .45), over = Math.max(0, (e - .3) / .7);
@@ -359,14 +372,15 @@ function junkScene(el) {
       for (const i of order) { await load(i); await tw.wait(.15); }
       await tw.wait(1.2);
       tw.add(1.4, (e) => { camX = camX0 + (3.2 - camX0) * e; camD = 4.5 * e; });
-      await Promise.all([walkTo(tw, isaac, 6.0, 1.45, 1.8), walkTo(tw, chay, 5.3, 1.45, 1.8)]);
-      crew.forEach((q) => (q.g.visible = false)); await tw.wait(.5);
+      const enter = async (q, s) => { await route(q, 5.3, s * 1.75, 2.1); await turnTo(tw, q, s > 0 ? Math.PI : 0, .2); await door(s, 1); await walkTo(tw, q, 5.7, s * 1.08, 1.3); q.g.visible = false; await door(s, 0); };
+      await Promise.all([enter(isaac, -1), (async () => { await tw.wait(.2); await enter(chay, 1); })()]); await tw.wait(.35);
       let lx = 0; await tw.add(2.8, (e) => { rig.position.x = 34 * e; spin(rig.position.x - lx); lx = rig.position.x; if (rnd() < .35) dust.emit(new THREE.Vector3(rig.position.x - 1, .05, 1.1), new THREE.Vector3(-1.2, .5, 0), .4, 0xcfc8bb, 1.4, .8); }, ease.in);
       on.clear(); placePile(); dispatchEvent(new CustomEvent('junkstate', { detail: [] }));
       tw.add(1.6, (e) => { camX = 3.2 + (camX0 - 3.2) * e; camD = 4.5 * (1 - e); });
       rig.position.x = -36; lx = -36; await tw.add(2.6, (e) => { rig.position.x = -36 + 36 * e; spin(rig.position.x - lx); lx = rig.position.x; }, ease.out);
-      isaac.g.position.set(6.0, 0, 1.45); chay.g.position.set(5.3, 0, 1.45); crew.forEach((q) => (q.g.visible = true));
-      await Promise.all([walkTo(tw, isaac, -.6, 2.4, 1.8, -1.4), walkTo(tw, chay, -1.2, 3.1, 1.8, -1.4)]);
+      const exit = async (q, s) => { await door(s, 1); q.g.position.set(5.7, 0, s * 1.08); q.g.rotation.y = s > 0 ? 0 : Math.PI; q.g.visible = true; await walkTo(tw, q, 5.3, s * 1.75, 1.3); door(s, 0); };
+      await Promise.all([exit(isaac, -1), exit(chay, 1)]);
+      await Promise.all([route(isaac, -.6, 2.4, 2.0, -1.4), route(chay, -1.2, 3.1, 2.0, -1.4)]);
       await tw.wait(.5);
     }
   }
@@ -534,7 +548,7 @@ function stormScene(el) {
   // ---------- story beats ----------
   async function strike() {
     pieces.forEach((p) => treeG.attach(p)); treeG.rotation.set(0, 0, -Math.PI / 2); canopy.visible = true;
-    canopyAll.forEach((l) => { if (l.parent !== canopy) canopy.add(l); }); canopy.children.forEach((l) => { if (l.userData.home) l.position.copy(l.userData.home); if (l.userData.p0) { l.position.copy(l.userData.p0); l.rotation.copy(l.userData.r0); } l.scale.setScalar(1); l.visible = true; l.userData.gone = 0; });
+    canopyAll.forEach((l) => { if (l.parent !== canopy) canopy.add(l); l.rotation.set(0, 0, 0); }); canopy.children.forEach((l) => { if (l.userData.home) l.position.copy(l.userData.home); if (l.userData.p0) { l.position.copy(l.userData.p0); l.rotation.copy(l.userData.r0); } l.scale.setScalar(1); l.visible = true; l.userData.gone = 0; });
     say('Storm rolling in.', 'Tuesday night');
     camTo([.2, 3.8, 15], [2.2, 3.9, 0]); camCur.pos.copy(cam.pos); camCur.look.copy(cam.look);
     await tw.wait(1.4);
@@ -649,34 +663,39 @@ function stormScene(el) {
     pieces.forEach((p) => rig.attach(p));
     ys.textContent = 'Loaded'; tiles[1]?.classList.add('on');
   }
+  const bundles = [];
   async function pickUp() {
-    say('Picking up the limbs.', 'Cleanup');
-    const limbs = [...canopy.children.filter((b) => !b.userData.home), ...debris.filter((d) => d.geometry.type === 'CylinderGeometry').slice(0, 6)];
+    say('Loading the limbs and leaves.', 'Cleanup');
+    camTo([-.6, 2.4, 7.8], [-1.2, .6, -.6]);
+    const sticks = [...canopy.children.filter((b) => !b.userData.home), ...debris.filter((d) => d.geometry.type === 'CylinderGeometry').slice(0, 6)];
+    const leaves = canopy.children.filter((l) => l.userData.home);
+    leaves.sort((a, b) => a.getWorldPosition(new THREE.Vector3()).x - b.getWorldPosition(new THREE.Vector3()).x);
+    const half = (arr, n) => arr.filter((_, k) => k % 2 === n);
+    const lh = Math.ceil(leaves.length / 2);
+    const trips = [[half(sticks, 0), leaves.slice(0, lh)], [half(sticks, 1), leaves.slice(lh)]];
     const trailerX = rig.position.x + TR.g.position.x;
-    const lists = [limbs.filter((_, n) => n % 2 === 0), limbs.filter((_, n) => n % 2 === 1)];
-    camTo([-.2, 2.4, 7.4], [-.6, .6, -.6]);
-    const run = async (q, list) => {
-      for (const b of list) {
-        const w = b.getWorldPosition(new THREE.Vector3());
-        await walkTo(tw, q, w.x, w.z + .45, 2.0, Math.PI);
-        q.mode = 'carry'; q.armA = -.5; q.cr = 0;
-        await tw.add(.25, (e) => { q.cr = .7 * e; });
-        scene.attach(b); const bp = b.position.clone();
-        await tw.add(.3, (e) => { q.cr = .7 * (1 - e); q.armA = -.5 - .5 * e; b.position.set(bp.x, bp.y + (.9 - bp.y) * e, bp.z); });
-        const dst = new THREE.Vector3(trailerX + R(-1.4, 1.4), TR.bedY + R(.85, 1.0), rig.position.z + R(-.6, .6));
-        const tx = Math.max(-3, Math.min(4.6, dst.x)), tz = rig.position.z + 1.75;
-        const follow = () => { const f = new THREE.Vector3(Math.sin(q.g.rotation.y), 0, Math.cos(q.g.rotation.y)); b.position.set(q.g.position.x + f.x * .45, .9, q.g.position.z + f.z * .45); };
-        const walking = walkTo(tw, q, tx, tz, 1.8, Math.PI, 'carrywalk', 'carry');
-        const tf = tw.add(Math.hypot(tx - q.g.position.x, tz - q.g.position.z) / 1.8, () => follow(), (t) => t);
-        await Promise.all([walking, tf]); follow();
-        const st = b.position.clone(), r0 = b.rotation.clone();
-        q.mode = 'throw'; tw.add(.7, (e, k) => (q.k = k), (t) => t).then(() => (q.mode = 'idle'));
-        await tw.wait(.3);
-        await tw.add(.55, (e, k) => { b.position.lerpVectors(st, dst, e); b.position.y += Math.sin(k * Math.PI) * 1.0; b.rotation.set(r0.x + e * 3, r0.y + e * 2, r0.z); }, (t) => t);
-        b.position.copy(dst); b.rotation.set(Math.PI / 2, R(0, 6), 0); rig.attach(b); b.userData.gone = 1;
-      }
+    const trip = async (q, items, slot, leafy) => {
+      const c = new THREE.Vector3(); items.forEach((b) => c.add(b.getWorldPosition(new THREE.Vector3()))); c.divideScalar(Math.max(1, items.length));
+      await walkTo(tw, q, c.x, c.z + .55, 2.6, Math.PI);
+      q.mode = 'carry'; q.armA = -.5; q.cr = .7;
+      const bundle = new THREE.Group(); scene.add(bundle); bundles.push(bundle);
+      const front = () => { const f = new THREE.Vector3(Math.sin(q.g.rotation.y), 0, Math.cos(q.g.rotation.y)); bundle.position.set(q.g.position.x + f.x * .42, .95, q.g.position.z + f.z * .42); bundle.rotation.y = q.g.rotation.y; };
+      front();
+      const from = items.map((b) => { bundle.attach(b); return b.position.clone(); });
+      const to = items.map(() => leafy ? new THREE.Vector3(R(-.35, .35), R(-.2, .3), R(-.15, .2)) : new THREE.Vector3(R(-.08, .08), R(-.05, .05), R(-.08, .08)));
+      const r0 = items.map((b) => b.rotation.clone());
+      await tw.add(.4, (e) => { q.cr = .7 * (1 - e); q.armA = -.5 - .5 * e; items.forEach((b, k) => { b.position.lerpVectors(from[k], to[k], e); if (!leafy) b.rotation.set(r0[k].x * (1 - e), 0, r0[k].z + (Math.PI / 2 - r0[k].z) * e); else b.scale.setScalar(1 - .25 * e); }); }, ease.inOut);
+      const tx = Math.max(-3, Math.min(4.2, trailerX + slot)), tz = rig.position.z + 1.75;
+      const d = Math.hypot(tx - q.g.position.x, tz - q.g.position.z);
+      await Promise.all([walkTo(tw, q, tx, tz, 2.4, Math.PI, 'carrywalk', 'carry'), tw.add(d / 2.4 + .3, () => front(), (t) => t)]); front();
+      const st = bundle.position.clone(), dst = new THREE.Vector3(trailerX + slot * .8, TR.bedY + (leafy ? 1.05 : .9), rig.position.z + R(-.4, .4));
+      q.mode = 'throw'; tw.add(.7, (e, k) => (q.k = k), (t) => t).then(() => (q.mode = 'idle'));
+      await tw.wait(.25);
+      await tw.add(.5, (e, k) => { bundle.position.lerpVectors(st, dst, e); bundle.position.y += Math.sin(k * Math.PI) * .8; }, (t) => t);
+      bundle.position.copy(dst); rig.attach(bundle); items.forEach((b) => (b.userData.gone = 1));
     };
-    await Promise.all([run(isaac, lists[0]), run(chay, lists[1])]);
+    const run = async (q, n) => { await trip(q, trips[n][0], n ? -1.1 : .9, false); await trip(q, trips[n][1], n ? -.4 : .2, true); };
+    await Promise.all([run(isaac, 0), (async () => { await tw.wait(.3); await run(chay, 1); })()]);
   }
   async function rakeIt() {
     say('Now the cleanup.', 'Raking');
@@ -684,7 +703,7 @@ function stormScene(el) {
     rakeA.visible = rakeB.visible = true; isaac.mode = chay.mode = 'rake';
     camTo([0, 2.2, 8.4], [0, .4, .9]);
     const canopyLeaves = canopy.children;
-    await tw.add(7.0, (e, k) => {
+    await tw.add(5.2, (e, k) => {
       const xa = -9 + 18.5 * e;
       isaac.g.position.set(xa, 0, 1.5); chay.g.position.set(xa - .8, 0, 2.6); isaac.g.rotation.y = chay.g.rotation.y = Math.PI / 2; isaac.ph = chay.ph = k * 18.5 * 4.2;
       [[rakeA, isaac], [rakeB, chay]].forEach(([r, q]) => { const pull = Math.sin(q.ph); r.position.set(q.g.position.x + .25 + pull * .28, 1.05 + Math.max(0, pull) * .06, q.g.position.z); r.rotation.set(.66 - Math.max(0, pull) * .06, Math.PI / 2, 0); });
@@ -721,6 +740,7 @@ function stormScene(el) {
   function reset() {
     ys.classList.remove('ok'); tiles.forEach((t) => t.classList.remove('on')); cutDone.fill(0);
     pieces.forEach((p) => { scene.attach(p); p.position.copy(p.userData.home); p.rotation.set(0, 0, 0); });
+    bundles.splice(0).forEach((g) => g.removeFromParent());
     debris.forEach((d) => { scene.add(d); d.position.copy(d.userData.home); d.rotation.copy(d.userData.rot); d.scale.copy(d.userData.sc); d.visible = true; d.userData.gone = 0; });
     clipPlane.constant = -30; rig.position.set(-26, 0, -2.7); rig.visible = false; lightsOn(true); crew.forEach((q) => { q.g.visible = false; q.mode = 'idle'; });
     spk.forEach((s) => (s.material.opacity = 0)); trees.material = treeNight; owners.forEach((q) => { q.g.visible = false; q.mode = 'idle'; }); sawHeld = false; saw.visible = false;
