@@ -390,7 +390,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .puds{transition:opacity 1.6s}.yard.raked .puds{opacity:.35}
 .yard svg{width:100%;height:auto;display:block;touch-action:manipulation}
 .yh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;text-align:left}
-.yh b{font-size:clamp(20px,2.6vw,26px);letter-spacing:-.03em}.yh small{display:block;font-size:13px;color:#8d8e92}
+.yh b{display:block;font-size:clamp(20px,2.6vw,26px);letter-spacing:-.03em;line-height:1.15}.yh{align-items:flex-start}.yh>div{flex:1;min-width:0}@media(max-width:640px){.yh b{min-height:2.3em}}.yh small{display:block;font-size:13px;color:#8d8e92}
 .yh .st2{font-size:13px;font-weight:600;padding:7px 12px;border-radius:999px;background:#2D3036;color:#c9cacd;white-space:nowrap;transition:.3s}
 .yh .st2.ok{background:#30b35c;color:#fff}
 .pc{transform-box:view-box;transition:transform .7s cubic-bezier(.3,1.35,.5,1)}
@@ -717,7 +717,7 @@ const jsel=new Set();window.__junkSel=jsel;
 function drawJ(){let p=0;jsel.forEach(i=>p+=junk[i][1]);p=Math.min(100,p);$('jm').style.width=p+'%';const L=p==0?['Empty.','Watch it fill.']:p<=25?['Pickup bed.','Small load. Usually a quick in and out.']:p<=55?['Half trailer.','A solid load. One trip.']:p<85?['Most of a trailer.','Big cleanout energy.']:['Full trailer.','Whole garage territory. We got it.'];$('jl').textContent=L[0];$('jc').textContent=L[1];}
 addEventListener('junkstate',e=>{jsel.clear();e.detail.forEach(i=>jsel.add(i));drawJ()});
 
-let y3=0;const yo=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!y3){y3=1;yo.disconnect();import('./y3d.js?v=20261223f').then(m=>m.init()).catch(err=>{console.error(err);document.documentElement.classList.add('no3d')})}},{rootMargin:'900px 0px'});[$('j3d'),$('y3d')].forEach(el=>el&&yo.observe(el));
+let y3=0;const yo=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!y3){y3=1;yo.disconnect();import('./y3d.js?v=20261223g').then(m=>m.init()).catch(err=>{console.error(err);document.documentElement.classList.add('no3d')})}},{rootMargin:'900px 0px'});[$('j3d'),$('y3d')].forEach(el=>el&&yo.observe(el));
 const hw=$('hw'),sbs=[...hw.querySelectorAll('.sb')],vps=[...hw.querySelectorAll('.vp')];let si=0,tm,cnt;
 function go(i){si=i;sbs.forEach((b,k)=>b.classList.toggle('on',k==i));vps.forEach((v,k)=>v.classList.toggle('on',k==i));
   const pr=sbs[i].querySelector('.pr i');pr.style.animation='none';pr.offsetWidth;pr.style.animation='';
