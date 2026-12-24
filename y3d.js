@@ -313,8 +313,9 @@ function junkScene(el) {
   const light = new Set([3, 5, 8]);
   function placePile() { objs.forEach((o, i) => { const pl = PILE[items[i][0]]; scene.add(o); o.position.set(pl[0], 0, pl[1]); o.rotation.set(0, pl[2], 0); o.scale.setScalar(1); o.visible = true; }); }
   placePile();
-  let carry = null;
-  const carryUpdate = () => { if (!carry) return; const c = new THREE.Vector3(); carry.who.forEach((q) => c.add(q.g.position)); c.divideScalar(carry.who.length); if (carry.who.length === 1) { const q = carry.who[0]; c.x += Math.sin(q.g.rotation.y) * .5; c.z += Math.cos(q.g.rotation.y) * .5; } carry.o.position.set(c.x, carry.y, c.z); };
+  const carries = new Set();
+  const carryOne = (carry) => { const c = new THREE.Vector3(); carry.who.forEach((q) => c.add(q.g.position)); c.divideScalar(carry.who.length); if (carry.who.length === 1) { const q = carry.who[0]; c.x += Math.sin(q.g.rotation.y) * .5; c.z += Math.cos(q.g.rotation.y) * .5; } carry.o.position.set(c.x, carry.y, c.z); };
+  const carryUpdate = () => carries.forEach(carryOne);
   async function route(q, x, z, spd = 1.8, face = null, mode = 'walk', endMode = 'idle', lock = false) {
     const sx = q.g.position.x, sz = q.g.position.z, x0 = rig.position.x - 2.65, x1 = rig.position.x + 8.2;
     let cross = false;
@@ -326,9 +327,9 @@ function junkScene(el) {
     return walkTo(tw, q, x, z, spd, face, mode, endMode, lock);
   }
   const door = (s, open) => { const d = PK.doors.find((v) => v.s === s); return tw.add(.35, (e) => (d.g.rotation.y = s * 1.15 * (open ? e : 1 - e)), ease.inOut); };
-  async function load(i) {
+  async function load(i, solo = null) {
     const o = objs[i], f = items[i][2], both = heavy.has(i), slot = cargo.localToWorld(tgt(i).clone());
-    const who = both ? crew : [turn++ % 2 ? chay : isaac];
+    const who = both ? crew : [solo || (turn++ % 2 ? chay : isaac)];
     const half = f[0] / 2 + .28, p0 = o.position.clone();
     // walk up to the item and square up
     if (both) await Promise.all([route(isaac, p0.x + half, p0.z, 1.7, -Math.PI / 2), route(chay, p0.x - half, p0.z, 1.7, Math.PI / 2)]);
@@ -339,7 +340,7 @@ function junkScene(el) {
     const yaw0 = o.rotation.y, carryY = both ? .42 : .55;
     await tw.add(.45, (e) => { who.forEach((q) => { q.cr = .7 * (1 - e); q.armA = -.7 - .25 * e; }); o.position.y = carryY * e; o.rotation.y = yaw0 * (1 - e); }, ease.inOut);
     // carry it around to the side of the trailer it goes on
-    carry = { o, who, y: carryY };
+    const carry = { o, who, y: carryY }; carries.add(carry);
     const side = slot.z < -.45 ? -1 : 1, loadZ = side * (1.0 + f[2] / 2 + .32);
     const path = [];
     const nowZ = (both ? (isaac.g.position.z + chay.g.position.z) / 2 : o.position.z);
@@ -350,7 +351,7 @@ function junkScene(el) {
       else { const q = who[0], dx = cx - o.position.x, dz = cz - o.position.z, dl = Math.hypot(dx, dz) || 1; await walkTo(tw, q, cx - dx / dl * .5, cz - dz / dl * .5, 1.4, null, 'carrywalk', 'carry'); }
     }
     if (!both) { const q = who[0]; await turnTo(tw, q, side > 0 ? Math.PI : 0, .25); q.g.position.set(slot.x, 0, loadZ + side * .5); }
-    carryUpdate(); carry = null;
+    carryOne(carry); carries.delete(carry);
     // lift it over the rail and set it down
     const st = o.position.clone(), clear = Math.max(1.24, slot.y + .95 - (PLACE[items[i][0]][2] || 0) * .5, slot.y + .45), dur = light.has(i) ? .55 : .9;
     await tw.add(dur, (e) => {
@@ -369,7 +370,11 @@ function junkScene(el) {
   }
   async function play() {
     for (;;) {
-      for (const i of order) { await load(i); await tw.wait(.15); }
+      for (const g of [[2], [0], [1], [4, 3], [8, 6], [5, 7], [9]]) {
+        if (g.length === 1) await load(g[0]);
+        else await Promise.all([load(g[0], isaac), (async () => { await tw.wait(.35); await load(g[1], chay); })()]);
+        await tw.wait(.1);
+      }
       await tw.wait(1.2);
       tw.add(1.4, (e) => { camX = camX0 + (3.2 - camX0) * e; camD = 4.5 * e; });
       const enter = async (q, s) => { await route(q, 5.3, s * 1.75, 2.1); await turnTo(tw, q, s > 0 ? Math.PI : 0, .2); await door(s, 1); await walkTo(tw, q, 5.7, s * 1.08, 1.3); q.g.visible = false; await door(s, 0); };
