@@ -717,7 +717,7 @@ const jsel=new Set();window.__junkSel=jsel;
 function drawJ(){let p=0;jsel.forEach(i=>p+=junk[i][1]);p=Math.min(100,p);$('jm').style.width=p+'%';const L=p==0?['Empty.','Watch it fill.']:p<=25?['Pickup bed.','Small load. Usually a quick in and out.']:p<=55?['Half trailer.','A solid load. One trip.']:p<85?['Most of a trailer.','Big cleanout energy.']:['Full trailer.','Whole garage territory. We got it.'];$('jl').textContent=L[0];$('jc').textContent=L[1];}
 addEventListener('junkstate',e=>{jsel.clear();e.detail.forEach(i=>jsel.add(i));drawJ()});
 
-let y3=0;const yo=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!y3){y3=1;yo.disconnect();import('./y3d.js').then(m=>m.init()).catch(err=>{console.error(err);document.documentElement.classList.add('no3d')})}},{rootMargin:'900px 0px'});[$('j3d'),$('y3d')].forEach(el=>el&&yo.observe(el));
+let y3=0;const yo=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!y3){y3=1;yo.disconnect();import('./y3d.js?v=20261223b').then(m=>m.init()).catch(err=>{console.error(err);document.documentElement.classList.add('no3d')})}},{rootMargin:'900px 0px'});[$('j3d'),$('y3d')].forEach(el=>el&&yo.observe(el));
 const hw=$('hw'),sbs=[...hw.querySelectorAll('.sb')],vps=[...hw.querySelectorAll('.vp')];let si=0,tm,cnt;
 function go(i){si=i;sbs.forEach((b,k)=>b.classList.toggle('on',k==i));vps.forEach((v,k)=>v.classList.toggle('on',k==i));
   const pr=sbs[i].querySelector('.pr i');pr.style.animation='none';pr.offsetWidth;pr.style.animation='';
