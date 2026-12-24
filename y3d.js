@@ -392,7 +392,7 @@ function junkScene(el) {
       await tw.wait(.5);
     }
   }
-  let started = 0; new IntersectionObserver((es) => { if (es[0].isIntersecting && !started) { started = 1; setTimeout(play, 400); } }, { threshold: .35 }).observe(el);
+  let started = 0; const jo = new IntersectionObserver((es) => { if (es[0].isIntersecting && !started) { started = 1; jo.disconnect(); setTimeout(play, 350); } }, { rootMargin: '-38% 0px -38% 0px', threshold: 0 }); jo.observe(el);
 
   S.tick = (dt, t) => {
     tw.step(dt); carryUpdate(); dust.step(dt); crew.forEach((q) => q.pose(t));
@@ -444,7 +444,7 @@ function stormScene(el) {
   const envOf = (p) => { setLight(p, p, 0); const s2 = new THREE.Scene(); const sk = new Sky(); sk.scale.setScalar(1000); for (const k in U) if (sk.material.uniforms[k]) sk.material.uniforms[k].value = U[k].value.clone ? U[k].value.clone() : U[k].value; s2.add(sk); return pm.fromScene(s2).texture; };
   const ENV = { night: envOf(PR.night), morning: envOf(PR.morning), sunny: envOf(PR.sunny) };
   let phase = 'night'; setLight(PR.night, PR.night, 0); scene.environment = ENV.night;
-  if (location.search.includes('debug3d')) window.__look = (n) => { setLight(PR[n], PR[n], 0); scene.environment = ENV[n]; trees.material = n === 'night' ? treeNight : treeDay; phase = 'x'; if (n !== 'night') { treeG.rotation.set(0, 0, 0); canopy.visible = false; pieces.forEach((p) => { scene.attach(p); p.position.copy(p.userData.home); }); rig.visible = true; rig.position.x = 5.55; } };
+  if (location.search.includes('debug3d')) window.__cam = (a, b) => { cam.pos.set(...a); cam.look.set(...b); }; if (location.search.includes('debug3d')) window.__look = (n) => { setLight(PR[n], PR[n], 0); scene.environment = ENV[n]; trees.material = n === 'night' ? treeNight : treeDay; phase = 'x'; if (n !== 'night') { treeG.rotation.set(0, 0, 0); canopy.visible = false; pieces.forEach((p) => { scene.attach(p); p.position.copy(p.userData.home); }); rig.visible = true; rig.position.x = 5.55; } };
   const shift = async (from, to, dur) => { await tw.add(dur, (e) => { setLight(PR[from], PR[to], e); if (e > .5 && phase !== to) { phase = to; scene.environment = ENV[to]; } }, ease.inOut); phase = to; scene.environment = ENV[to]; };
 
   // ground
@@ -469,7 +469,12 @@ function stormScene(el) {
     houseWin.m = winMat;
     house.add(box(10, 3.0, 8, siding, 0, -9.9, 1.5, -6.0));                 // body: corner at x -4.9, z -2
     house.add(box(10.6, .25, 8.6, roof, .03, -9.9, 3.1, -6.0));            // roof edge
-    const rf = box(10.6, .2, 5.0, roof, .03, -9.9, 3.9, -4.3); rf.rotation.x = .42; house.add(rf);
+    { const sh = new THREE.Shape([new THREE.Vector2(-4.3, 0), new THREE.Vector2(4.3, 0), new THREE.Vector2(0, 1.8)]);
+      const gab = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 10.0, bevelEnabled: false }), [new THREE.MeshStandardMaterial({ color: 0xc3cbd1, roughness: .8 }), roof]);
+      gab.rotation.y = -Math.PI / 2; gab.position.set(-4.9, 3.2, -6.0); gab.castShadow = gab.receiveShadow = true; house.add(gab);
+      const ang = Math.atan2(1.8, 4.3), len = Math.hypot(4.3, 1.8) + .45;
+      for (const s of [1, -1]) { const r = box(10.7, .16, len, roof, .03, -9.9, 3.2 + .9 + .1, -6.0 + s * 2.15); r.rotation.x = s * ang; r.castShadow = true; house.add(r); }
+      }
     house.add(box(.14, 3.0, .14, trim, .02, -4.88, 1.5, -1.98));           // corner board
     house.add(box(10, .35, .1, new THREE.MeshStandardMaterial({ color: 0x6b6f73, roughness: 1 }), 0, -9.9, .17, -1.96)); // foundation
     for (const x of [-7.6, -10.4]) { house.add(box(1.1, 1.2, .08, winMat, .02, x, 1.75, -1.97)); house.add(box(1.3, .1, .12, trim, .01, x, 1.1, -1.94)); house.add(box(1.3, .1, .12, trim, .01, x, 2.4, -1.94)); }
@@ -761,7 +766,7 @@ function stormScene(el) {
       tiles[0]?.classList.add('on'); say('Cut to size.', 'Cut'); sawHeld = false; saw.visible = false; await load(); await pickUp(); await rakeIt(); await leave(); await finale(); reset();
     }
   }
-  let started = location.search.includes('debug3d') ? 1 : 0; const need = () => Math.min(.8, innerHeight / Math.max(1, el.getBoundingClientRect().height) * .8); const so = new IntersectionObserver((es) => { const e = es[0]; if (!started && e.isIntersecting && e.intersectionRatio >= need() - .01) { started = 1; so.disconnect(); setTimeout(play, 450); } }, { threshold: [0, .2, .4, .5, .6, .7, .75, .8, .9, 1] }); so.observe(el);
+  let started = location.search.includes('debug3d') ? 1 : 0; const so = new IntersectionObserver((es) => { if (!started && es[0].isIntersecting) { started = 1; so.disconnect(); setTimeout(play, 350); } }, { rootMargin: '-38% 0px -38% 0px', threshold: 0 }); so.observe(el);
 
   let nextFlash = 3;
   S.tick = (dt, t) => {
