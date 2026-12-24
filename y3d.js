@@ -142,7 +142,7 @@ function chainsaw() {
 }
 
 // ---------- renderer setup ----------
-function stage(el, { bg, exposure = 1, bloom = [.5, .5, .85] }) {
+function stage(el, { bg, exposure = 1, bloom = [.5, .5, .85], speed = 1 }) {
   const canvas = document.createElement('canvas'); el.prepend(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = exposure;
@@ -160,7 +160,7 @@ function stage(el, { bg, exposure = 1, bloom = [.5, .5, .85] }) {
   new IntersectionObserver((es) => { visible = es[0].isIntersecting; if (visible) { last = performance.now(); requestAnimationFrame(loop); } }, { threshold: 0 }).observe(el);
   function loop(now) {
     if (!visible || document.hidden) return;
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    const dt = Math.min(.05, (now - last) / 1000) * speed; last = now;
     tick && tick(dt, now / 1000);
     composer.render();
     requestAnimationFrame(loop);
@@ -217,10 +217,11 @@ function person({ shirt, pants, hat, hatColor = 0xc4913f, skin = 0xc99a73, hair 
   p.pose = (t) => {
     p.reset(); const m = p.mode;
     if (m === 'idle') { torso.rotation.x = Math.sin(t * 1.6) * .015; L.sh.rotation.x = Math.sin(t * 1.6) * .03; Rr.sh.rotation.x = -Math.sin(t * 1.6) * .03; }
-    if (m === 'walk' || m === 'rake') { const s = Math.sin(p.ph), c = Math.cos(p.ph); LL.hp.rotation.x = s * .55; RL.hp.rotation.x = -s * .55; LL.kn.rotation.x = Math.max(0, -c) * .7; RL.kn.rotation.x = Math.max(0, c) * .7; hips.position.y = .95 + Math.abs(c) * .03; if (m === 'walk') { L.sh.rotation.x = -s * .45; Rr.sh.rotation.x = s * .45; L.el.rotation.x = -.25; Rr.el.rotation.x = -.25; } else { torso.rotation.x = .18; const pp = Math.sin(p.ph * 2) * .18; L.sh.rotation.x = -1.0 + pp; Rr.sh.rotation.x = -.75 + pp; L.el.rotation.x = -.35; Rr.el.rotation.x = -.6; L.sh.rotation.z = -.25; Rr.sh.rotation.z = .35; } }
+    if (m === 'walk' || m === 'rake') { const s = Math.sin(p.ph), c = Math.cos(p.ph); if (m === 'rake') { p.ph *= 1; } LL.hp.rotation.x = s * .55; RL.hp.rotation.x = -s * .55; LL.kn.rotation.x = Math.max(0, -c) * .7; RL.kn.rotation.x = Math.max(0, c) * .7; hips.position.y = .95 + Math.abs(c) * .03; if (m === 'walk') { L.sh.rotation.x = -s * .45; Rr.sh.rotation.x = s * .45; L.el.rotation.x = -.25; Rr.el.rotation.x = -.25; } else { torso.rotation.x = .18; const pp = Math.sin(p.ph * 2) * .18; L.sh.rotation.x = -1.0 + pp; Rr.sh.rotation.x = -.75 + pp; L.el.rotation.x = -.35; Rr.el.rotation.x = -.6; L.sh.rotation.z = -.25; Rr.sh.rotation.z = .35; } }
     if (m === 'throw') { const k = p.k; let c, a; if (k < .42) { const e = k / .42; c = .55 * e; a = .5 * e; } else if (k < .68) { const e = (k - .42) / .26; c = .55 * (1 - e); a = .5 - 3.1 * e; } else { const e = (k - .68) / .32; c = 0; a = -2.6 * (1 - e); } p.crouch(c); torso.rotation.x += a < 0 ? a * -.08 : .1; for (const s of [L, Rr]) { s.sh.rotation.x = a; s.el.rotation.x = -.35; } L.sh.rotation.z = -.12; Rr.sh.rotation.z = .12; }
     if (m === 'lift') { p.crouch(p.depth); for (const s of [L, Rr]) { s.sh.rotation.x = -.9 - p.depth * .3; s.el.rotation.x = -.3; } L.sh.rotation.z = -.15; Rr.sh.rotation.z = .15; }
     if (m === 'hold') { p.crouch(p.cr || 0); for (const s of [L, Rr]) { s.sh.rotation.x = p.armA; s.el.rotation.x = 0; } L.sh.rotation.z = -.32; Rr.sh.rotation.z = .12; }
+    if (m === 'carry' || m === 'carrywalk') { if (m === 'carrywalk') { const s = Math.sin(p.ph), c = Math.cos(p.ph); LL.hp.rotation.x = s * .4; RL.hp.rotation.x = -s * .4; LL.kn.rotation.x = Math.max(0, -c) * .55; RL.kn.rotation.x = Math.max(0, c) * .55; hips.position.y = .93 + Math.abs(c) * .02; } else p.crouch(p.cr || 0); torso.rotation.x += -.08; for (const s of [L, Rr]) { s.sh.rotation.x = p.armA ?? -.9; s.el.rotation.x = -.25; } L.sh.rotation.z = -.14; Rr.sh.rotation.z = .14; }
     if (m === 'wave') { const w = Math.sin(t * 9); L.sh.rotation.x = -2.9; L.sh.rotation.z = .35 + w * .25; L.el.rotation.x = -.3; Rr.sh.rotation.x = Math.sin(t * 1.6) * .04; head.rotation.y = Math.sin(t * .8) * .25; }
     if (m === 'cheer') { const b = Math.abs(Math.sin(t * 5)); hips.position.y = .95 + b * .08; for (const s of [L, Rr]) { s.sh.rotation.x = -2.8; s.el.rotation.x = -.2; } L.sh.rotation.z = .4; Rr.sh.rotation.z = -.4; }
     if (m === 'look') { head.rotation.y = Math.sin(t * 1.1) * .6; }
@@ -231,11 +232,11 @@ function person({ shirt, pants, hat, hatColor = 0xc4913f, skin = 0xc99a73, hair 
   p.reset(); return p;
 }
 const faceTo = (p, x, z) => Math.atan2(x - p.g.position.x, z - p.g.position.z);
-function walkTo(tw, p, x, z, spd = 1.5, faceAfter = null) {
-  const sx = p.g.position.x, sz = p.g.position.z, d = Math.hypot(x - sx, z - sz); if (d < .02) { if (faceAfter != null) p.g.rotation.y = faceAfter; return Promise.resolve(); }
+function walkTo(tw, p, x, z, spd = 1.5, faceAfter = null, mode = 'walk', endMode = 'idle') {
+  const sx = p.g.position.x, sz = p.g.position.z, d = Math.hypot(x - sx, z - sz); if (d < .02) { if (faceAfter != null) p.g.rotation.y = faceAfter; p.mode = endMode; return Promise.resolve(); }
   const ry0 = p.g.rotation.y, ry = Math.atan2(x - sx, z - sz); let dr = ((ry - ry0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-  p.mode = 'walk';
-  return tw.add(d / spd, (e, k) => { p.g.position.set(sx + (x - sx) * k, 0, sz + (z - sz) * k); p.g.rotation.y = ry0 + dr * Math.min(1, k * 5); p.ph = k * d * 4.2; }, (t) => t).then(() => { p.mode = 'idle'; if (faceAfter != null) p.g.rotation.y = faceAfter; });
+  p.mode = mode;
+  return tw.add(d / spd, (e, k) => { p.g.position.set(sx + (x - sx) * k, 0, sz + (z - sz) * k); p.g.rotation.y = ry0 + dr * Math.min(1, k * 5); p.ph = k * d * 4.2; }, (t) => t).then(() => { p.mode = endMode; if (faceAfter != null) p.g.rotation.y = faceAfter; });
 }
 const turnTo = (tw, p, ry, dur = .3) => { const r0 = p.g.rotation.y; let dr = ((ry - r0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return tw.add(dur, (e) => (p.g.rotation.y = r0 + dr * e)); };
 const throwAnim = (tw, p, dur = .9) => { p.mode = 'throw'; return tw.add(dur, (e, k) => (p.k = k), (t) => t).then(() => (p.mode = 'idle')); };
@@ -244,7 +245,7 @@ const throwAnim = (tw, p, dur = .9) => { p.mode = 'throw'; return tw.add(dur, (e
 // JUNK TRAILER (studio, auto timelapse)
 // ====================================================================
 function junkScene(el) {
-  const S = stage(el, { bg: 0xeeeef1, exposure: .95, bloom: [0, .3, 2] });
+  const S = stage(el, { bg: 0xeeeef1, exposure: .95, bloom: [0, .3, 2], speed: 1.25 });
   const { scene, camera, renderer } = S;
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .55;
   scene.fog = new THREE.Fog(0xeeeef1, 18, 40);
@@ -261,12 +262,12 @@ function junkScene(el) {
   const spin = (dx) => wheelsAll.forEach((w) => (w.rotation.z -= dx / .4 * (w.rotation.y ? -1 : 1)));
   Object.assign(key.shadow.camera, { left: -9, right: 12, top: 7, bottom: -7 }); key.shadow.camera.updateProjectionMatrix();
   const cargo = new THREE.Group(); T.g.add(cargo);
-  let camX = -.2, camD = 0;
+  const camX0 = -1.2; let camX = camX0, camD = 0;
   camera.position.set(4.4, 2.7, 5.3); camera.lookAt(-.2, .9, -.3);
 
   const isaac = person({ shirt: 0x5d6168, pants: 0x34425a, hat: 'cap' });
   const chay = person({ shirt: 0x2a2d33, pants: 0x4a4a42, hat: 'beanie' });
-  isaac.g.position.set(.9, 0, -2.25); chay.g.position.set(-1.5, 0, -2.25); scene.add(isaac.g, chay.g);
+  isaac.g.position.set(-.6, 0, 2.4); chay.g.position.set(-1.2, 0, 3.1); isaac.g.rotation.y = chay.g.rotation.y = -1.4; scene.add(isaac.g, chay.g);
   const crew = [isaac, chay];
 
   const fab = new THREE.MeshStandardMaterial({ map: TX.fabric, roughness: .95 }), fab2 = new THREE.MeshStandardMaterial({ map: TX.fabric, color: 0xd0c5b5, roughness: .95 });
@@ -303,62 +304,69 @@ function junkScene(el) {
     }
     return res;
   }
-  async function toss(i) {
-    on.add(i); const p = tgt(i), o = objs[i];
-    const both = heavy.has(i), thrower = turn++ % 2 ? chay : isaac;
-    const who = both ? crew : [thrower];
-    // walk the thrower(s) to stand behind the slot
-    const wx = (q, idx) => (both ? cargo.localToWorld(p.clone()).x + (idx ? -.55 : .55) : cargo.localToWorld(p.clone()).x);
-    await Promise.all(who.map((q, idx) => walkTo(tw, q, Math.max(-2.3, Math.min(1.6, wx(q, idx))), lineZ, 2.4, lineZ < 0 ? 0 : Math.PI)));
-    who.forEach((q) => throwAnim(tw, q, .95));
-    await tw.wait(.5);
-    const hand = new THREE.Vector3(); who.forEach((q) => { const v = new THREE.Vector3(); q.R.hand.getWorldPosition(v); hand.add(v); }); hand.divideScalar(who.length);
-    const start = cargo.worldToLocal(hand.clone());
-    const peak = new THREE.Vector3((start.x + p.x) / 2, Math.max(start.y, p.y) + 1.1, (start.z + p.z) / 2);
-    o.visible = true; o.scale.setScalar(1);
-    const spin = new THREE.Vector3(R(-.4, .4), R(-.8, .8), R(-.3, .3));
-    await tw.add(.7, (e, k) => { const a = 1 - k, b = k; o.position.set(a * a * start.x + 2 * a * b * peak.x + b * b * p.x, a * a * start.y + 2 * a * b * peak.y + b * b * p.y, a * a * start.z + 2 * a * b * peak.z + b * b * p.z); o.rotation.set(spin.x * (1 - e), spin.y * (1 - e), spin.z * (1 - e)); }, (t) => t);
-    o.position.copy(p); o.rotation.set(0, 0, 0);
-    bv -= .9 + items[i][2][1] * .35;
-    const w = cargo.localToWorld(p.clone()); for (let k = 0; k < 16; k++) dust.emit(w, new THREE.Vector3(0, 1.1, 0), 1.3, 0xd8d2c6, 1, .9);
-    tw.add(.25, (e) => o.scale.set(1 + .06 * Math.sin(e * Math.PI), 1 - .08 * Math.sin(e * Math.PI), 1 + .06 * Math.sin(e * Math.PI)), (t) => t);
+  // the job: a pile of junk next to the trailer
+  const PILE = { couch: [-3.9, 2.05, .2], matt: [-5.25, 2.9, 1.35], fridge: [-2.55, 3.45, -.25], mower: [-1.75, 2.75, .9], boxes: [-3.6, 3.35, .3], tire: [-4.45, 3.65, 0], wood: [-4.15, 4.5, .12], bags: [-3.0, 4.45, 0], tv: [-1.95, 4.05, -.2], carpet: [-5.35, 5.1, .4] };
+  const light = new Set([3, 5, 8]);
+  function placePile() { objs.forEach((o, i) => { const pl = PILE[items[i][0]]; scene.add(o); o.position.set(pl[0], 0, pl[1]); o.rotation.set(0, pl[2], 0); o.scale.setScalar(1); o.visible = true; }); }
+  placePile();
+  let carry = null;
+  const carryUpdate = () => { if (!carry) return; const c = new THREE.Vector3(); carry.who.forEach((q) => c.add(q.g.position)); c.divideScalar(carry.who.length); if (carry.who.length === 1) { const q = carry.who[0]; c.x += Math.sin(q.g.rotation.y) * .5; c.z += Math.cos(q.g.rotation.y) * .5; } carry.o.position.set(c.x, carry.y, c.z); };
+  async function load(i) {
+    const o = objs[i], f = items[i][2], both = heavy.has(i), slot = cargo.localToWorld(tgt(i).clone());
+    const who = both ? crew : [turn++ % 2 ? chay : isaac];
+    const half = f[0] / 2 + .28, p0 = o.position.clone();
+    // walk up to the item and square up
+    if (both) await Promise.all([walkTo(tw, isaac, p0.x + half, p0.z, 1.6, -Math.PI / 2), walkTo(tw, chay, p0.x - half, p0.z, 1.6, Math.PI / 2)]);
+    else await walkTo(tw, who[0], p0.x, p0.z + .5, 1.6, Math.PI);
+    // bend, grab, lift
+    who.forEach((q) => { q.mode = 'carry'; q.armA = -.5; q.cr = 0; });
+    await tw.add(.35, (e) => who.forEach((q) => { q.cr = .7 * e; q.armA = -.5 - .2 * e; }));
+    const yaw0 = o.rotation.y, carryY = both ? .42 : .55;
+    await tw.add(.45, (e) => { who.forEach((q) => { q.cr = .7 * (1 - e); q.armA = -.7 - .25 * e; }); o.position.y = carryY * e; o.rotation.y = yaw0 * (1 - e); }, ease.inOut);
+    // carry it to the near side of the trailer
+    carry = { o, who, y: carryY };
+    const loadZ = 1.0 + f[2] / 2 + .35;
+    if (both) { await Promise.all([turnTo(tw, isaac, 0, .25), turnTo(tw, chay, 0, .25)]); await Promise.all([walkTo(tw, isaac, slot.x + half, loadZ, 1.3, Math.PI, 'carrywalk', 'carry'), walkTo(tw, chay, slot.x - half, loadZ, 1.3, Math.PI, 'carrywalk', 'carry')]); }
+    else await walkTo(tw, who[0], slot.x, loadZ + .5, 1.4, Math.PI, 'carrywalk', 'carry');
+    carryUpdate(); carry = null;
+    // lift it over the rail and set it down
+    const st = o.position.clone(), clear = 1.24, dur = light.has(i) ? .55 : .9;
+    await tw.add(dur, (e) => {
+      who.forEach((q) => (q.armA = -.95 - .9 * Math.sin(Math.min(1, e * 1.4) * Math.PI / 2) + (e > .7 ? (e - .7) * 2.5 : 0)));
+      const up = Math.min(1, e / .45), over = Math.max(0, (e - .3) / .7);
+      o.position.x = st.x + (slot.x - st.x) * ease.inOut(over); o.position.z = st.z + (slot.z - st.z) * ease.inOut(over);
+      const lift = st.y + (clear - st.y) * ease.out(up), drop = clear + (slot.y - clear) * ease.in(Math.max(0, (e - .6) / .4));
+      o.position.y = e < .6 ? Math.max(lift, st.y) : drop;
+      if (light.has(i)) o.rotation.x = Math.sin(e * Math.PI) * .25;
+    }, (t) => t);
+    cargo.attach(o); o.position.copy(tgt(i)); o.rotation.set(0, 0, 0); on.add(i);
+    bv -= .6 + f[1] * .3;
+    for (let k = 0; k < 12; k++) dust.emit(slot, new THREE.Vector3(0, 1, 0), 1.1, 0xd8d2c6, 1, .8);
+    who.forEach((q) => (q.mode = 'idle'));
     dispatchEvent(new CustomEvent('junkstate', { detail: [...on] }));
-  }
-  function clearAll() {
-    on.clear(); dispatchEvent(new CustomEvent('junkstate', { detail: [] }));
-    objs.forEach((o, i) => { if (!o.visible) return; const f = o.position.clone(); tw.add(.55, (e) => { o.position.set(f.x + e * 1.5, f.y + Math.sin(e * Math.PI) * 1.2, f.z + e * 3); o.scale.setScalar(1 - e); }, ease.in, i * .05).then(() => { o.visible = false; o.scale.setScalar(1); }); });
   }
   async function play() {
     for (;;) {
-      lineZ = -2.25;
-      for (const [n, i] of order.entries()) {
-        if (n === 5) { // halfway: walk around the back of the trailer to the camera side
-          await Promise.all([walkTo(tw, isaac, -3.3, -1.7, 2.6), walkTo(tw, chay, -3.9, -2.4, 2.6)]);
-          await Promise.all([walkTo(tw, isaac, -3.3, 2.4, 2.6), walkTo(tw, chay, -3.9, 2.4, 2.6)]);
-          lineZ = 2.4;
-        }
-        await toss(i); await tw.wait(.25);
-      }
-      await tw.wait(1.6);
-      // hop in the truck and haul it off
-      tw.add(1.4, (e) => { camX = -.2 + 3.4 * e; camD = 4.5 * e; });
-      await Promise.all([walkTo(tw, isaac, 6.0, 1.45, 2.4), walkTo(tw, chay, 5.3, 1.45, 2.4)]);
+      for (const i of order) { await load(i); await tw.wait(.15); }
+      await tw.wait(1.2);
+      tw.add(1.4, (e) => { camX = camX0 + (3.2 - camX0) * e; camD = 4.5 * e; });
+      await Promise.all([walkTo(tw, isaac, 6.0, 1.45, 1.8), walkTo(tw, chay, 5.3, 1.45, 1.8)]);
       crew.forEach((q) => (q.g.visible = false)); await tw.wait(.5);
       let lx = 0; await tw.add(2.8, (e) => { rig.position.x = 34 * e; spin(rig.position.x - lx); lx = rig.position.x; if (rnd() < .35) dust.emit(new THREE.Vector3(rig.position.x - 1, .05, 1.1), new THREE.Vector3(-1.2, .5, 0), .4, 0xcfc8bb, 1.4, .8); }, ease.in);
-      on.clear(); objs.forEach((o) => (o.visible = false)); dispatchEvent(new CustomEvent('junkstate', { detail: [] }));
-      tw.add(1.6, (e) => { camX = 3.2 - 3.4 * e; camD = 4.5 * (1 - e); });
+      on.clear(); placePile(); dispatchEvent(new CustomEvent('junkstate', { detail: [] }));
+      tw.add(1.6, (e) => { camX = 3.2 + (camX0 - 3.2) * e; camD = 4.5 * (1 - e); });
       rig.position.x = -36; lx = -36; await tw.add(2.6, (e) => { rig.position.x = -36 + 36 * e; spin(rig.position.x - lx); lx = rig.position.x; }, ease.out);
-      isaac.g.position.set(6.0, 0, -1.45); chay.g.position.set(5.3, 0, -1.45); crew.forEach((q) => (q.g.visible = true));
-      await Promise.all([walkTo(tw, isaac, .9, -2.25, 2.4, 0), walkTo(tw, chay, -1.5, -2.25, 2.4, 0)]); lineZ = -2.25;
-      await tw.wait(.6);
+      isaac.g.position.set(6.0, 0, 1.45); chay.g.position.set(5.3, 0, 1.45); crew.forEach((q) => (q.g.visible = true));
+      await Promise.all([walkTo(tw, isaac, -.6, 2.4, 1.8, -1.4), walkTo(tw, chay, -1.2, 3.1, 1.8, -1.4)]);
+      await tw.wait(.5);
     }
   }
   let started = 0; new IntersectionObserver((es) => { if (es[0].isIntersecting && !started) { started = 1; setTimeout(play, 400); } }, { threshold: .35 }).observe(el);
 
   S.tick = (dt, t) => {
-    tw.step(dt); dust.step(dt); crew.forEach((q) => q.pose(t));
+    tw.step(dt); carryUpdate(); dust.step(dt); crew.forEach((q) => q.pose(t));
     bv += (-bounce * 60 - bv * 9) * dt; bounce += bv * dt; T.g.position.y = bounce * .05; T.g.rotation.z = bounce * .01;
-    const ang = Math.sin(t * .22) * .12, rr = (camera.aspect < 1.2 ? 9 : 7.6) + camD;
+    const ang = Math.sin(t * .22) * .1, rr = (camera.aspect < 1.2 ? 10.2 : 8.6) + camD;
     camera.position.set(camX + Math.sin(.68 + ang) * rr, 3.0 + camD * .35, -.3 + Math.cos(.68 + ang) * rr); camera.lookAt(camX, .95, -.4);
   };
 }
@@ -367,7 +375,7 @@ function junkScene(el) {
 // STORM CLEANUP (auto timelapse: night strike, call, next morning, cleanup)
 // ====================================================================
 function stormScene(el) {
-  const S = stage(el, { exposure: .9, bloom: [.65, .55, .86] });
+  const S = stage(el, { exposure: .9, bloom: [.65, .55, .86], speed: 1.25 });
   const { scene, camera, renderer } = S;
   renderer.localClippingEnabled = true;
   const tw = tweener();
@@ -485,19 +493,19 @@ function stormScene(el) {
   const camHome = () => { cam.pos.copy(HOME.pos); cam.look.copy(HOME.look); };
   let shake = 0;
 
-  const yt = $('yt'), ys = $('ys'), tiles = [...$('three').children];
+  const yt = $('yt'), ys = $('ys'), tiles = $('three') ? [...$('three').children] : [];
   const layer = el.querySelector('.hs-layer');
   const sub = document.createElement('div'); sub.className = 'ov-sub'; layer.appendChild(sub);
   const call = document.createElement('div'); call.className = 'ov-call'; call.innerHTML = '<span class="av"><img src="img/mark-l.webp" alt=""></span><span class="tx"><b>4 State Home Improvement</b><span class="st">calling…</span></span><span class="ph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z" fill="#fff"/></svg></span>'; layer.appendChild(call);
   const callSt = call.querySelector('.st');
   const fade = document.createElement('div'); fade.className = 'ov-fade'; fade.innerHTML = '<span>Next morning</span>'; layer.appendChild(fade); const fadeTx = fade.querySelector('span');
   const say = (t, s) => { yt.textContent = t; if (s) ys.textContent = s; };
-  const caption = async (t, d) => { sub.textContent = t; sub.classList.add('on'); await tw.wait(d); sub.classList.remove('on'); await tw.wait(.3); };
+  const caption = async (t, d) => { sub.textContent = t; sub.classList.add('on'); await tw.wait(d * 1.25); sub.classList.remove('on'); await tw.wait(.3); };
 
   // ---------- story beats ----------
   async function strike() {
     pieces.forEach((p) => treeG.attach(p)); treeG.rotation.set(0, 0, -Math.PI / 2); canopy.visible = true;
-    canopy.children.forEach((l) => { if (l.userData.home) l.position.copy(l.userData.home); l.scale.setScalar(1); l.visible = true; });
+    canopy.children.forEach((l) => { if (l.userData.home) l.position.copy(l.userData.home); if (l.userData.p0) { l.position.copy(l.userData.p0); l.rotation.copy(l.userData.r0); } l.scale.setScalar(1); l.visible = true; l.userData.gone = 0; });
     say('Storm rolling in.', 'Tuesday night');
     camTo([.2, 3.8, 15], [2.2, 3.9, 0]); camCur.pos.copy(cam.pos); camCur.look.copy(cam.look);
     await tw.wait(1.4);
@@ -511,11 +519,12 @@ function stormScene(el) {
       await tw.add(1.25, (e) => (treeG.rotation.z = -Math.PI / 2 + .07 + (Math.PI / 2 - .07) * e), ease.in);
       shake = .16;
       for (let x = -2.8; x <= 3; x += .3) for (let n = 0; n < 2; n++) mist.emit(new THREE.Vector3(x, .1, R(-.4, .5)), new THREE.Vector3(0, 1.4, .6), 1.3, 0x6b6150, 2.2, 1.1);
-      canopy.children.forEach((l) => { if (!l.userData.home) { tw.add(.6, (e) => l.scale.setScalar(1 - e), ease.in).then(() => (l.visible = false)); return; } const f = l.position.clone(); const v = new THREE.Vector3(R(-2, 1), R(.5, 2.5), R(-1.5, 1.5)); tw.add(R(.6, 1.1), (e) => { l.position.set(f.x + v.x * e, Math.max(.05, f.y + v.y * e - 3 * e * e), f.z + v.z * e); l.scale.setScalar(1 - e); }, ease.out).then(() => (l.visible = false)); });
+      canopy.children.forEach((b) => { if (b.userData.home) return; if (!b.userData.r0) { b.userData.p0 = b.position.clone(); b.userData.r0 = b.rotation.clone(); } const f = b.position.clone(), r = b.rotation.clone(), ty = R(.06, .12), rz = R(-.3, .3); tw.add(.45, (e) => { b.position.y = f.y + (ty - f.y) * e; b.rotation.set(r.x + (Math.PI / 2 - r.x) * e, r.y, r.z + (rz - r.z) * e); }, ease.in); });
+      canopy.children.forEach((l) => { if (!l.userData.home) return; const f = l.position.clone(), to = new THREE.Vector3(f.x + R(-.7, .5), R(.12, .55), f.z + R(-.6, .6)); tw.add(R(.35, .6), (e) => { l.position.lerpVectors(f, to, e); l.position.y += Math.sin(e * Math.PI) * .25; }, ease.out); });
       await tw.add(.35, (e) => (treeG.rotation.z = -.035 * Math.sin(e * Math.PI)), (t) => t);
       shake = 0;
     }
-    treeG.rotation.set(0, 0, 0); canopy.visible = false; pieces.forEach((p) => { scene.attach(p); p.position.copy(p.userData.home); p.rotation.set(0, 0, 0); });
+    treeG.rotation.set(0, 0, 0); pieces.forEach((p) => { scene.attach(p); p.position.copy(p.userData.home); p.rotation.set(0, 0, 0); });
   }
   const phone = new THREE.Mesh(new THREE.BoxGeometry(.045, .09, .012), new THREE.MeshStandardMaterial({ color: 0x111214, roughness: .3 }));
   async function card(text, hold) { fadeTx.textContent = text; fade.classList.add('on'); await tw.wait(.8); await hold(); await tw.wait(1.3); fade.classList.remove('on'); await tw.wait(.6); }
@@ -524,8 +533,8 @@ function stormScene(el) {
   }
   async function homeowner() {
     say('Homeowner walks out to this.', 'Uh oh');
-    ownA.g.position.set(-10, 0, 1.6); ownB.g.position.set(-10.8, 0, 2.4); owners.forEach((q) => { q.g.visible = true; q.mode = 'idle'; });
-    await Promise.all([walkTo(tw, ownA, -2.3, 1.7, 1.6, .1), walkTo(tw, ownB, -3.1, 2.3, 1.6, .3)]);
+    ownA.g.position.set(-6.5, 0, 1.6); ownB.g.position.set(-7.2, 0, 2.4); owners.forEach((q) => { q.g.visible = true; q.mode = 'idle'; });
+    await Promise.all([walkTo(tw, ownA, -2.3, 1.7, 1.7, .1), walkTo(tw, ownB, -3.1, 2.3, 1.7, .3)]);
     ownA.mode = 'upset'; ownB.mode = 'look';
     await caption('“You have GOT to be kidding me.”', 2.1);
     await caption('“Who do I even call for this?”', 1.8);
@@ -534,7 +543,7 @@ function stormScene(el) {
     callSt.textContent = 'calling…'; call.classList.remove('ok'); call.classList.add('on');
     await tw.wait(2.0); callSt.textContent = 'On our way. See you in an hour.'; call.classList.add('ok'); ys.textContent = 'Booked';
     await tw.wait(2.0); call.classList.remove('on'); ownA.R.hand.remove(phone); ownA.mode = 'idle';
-    await Promise.all([walkTo(tw, ownA, -11, 1.6, 2.2), walkTo(tw, ownB, -11.8, 2.4, 2.2)]);
+    await Promise.all([walkTo(tw, ownA, -7.5, 1.6, 2.2), walkTo(tw, ownB, -8.2, 2.4, 2.2)]);
     owners.forEach((q) => (q.g.visible = false));
   }
   async function crewArrives() {
@@ -575,43 +584,55 @@ function stormScene(el) {
   }
   async function load() {
     say('Loading up.', 'Hauling');
-    const trailerX = rig.position.x + TR.g.position.x, slots = [[-.8, -.42], [.8, -.42], [-.8, .42], [.8, .42]];
-    camTo([1.2, 2.5, 7.2], [.6, .9, -1.4]);
+    const trailerX = rig.position.x + TR.g.position.x, slots = [[-.8, .42], [.8, .42], [-.8, -.42], [.8, -.42]];
+    camTo([1.0, 2.3, 6.8], [.4, .8, -1.2]);
     for (const [n, k] of [0, 1, 3, 2].entries()) {
-      const p = pieces[k], from = p.position.clone();
-      await Promise.all([walkTo(tw, isaac, from.x - .6, -.6, 2.2), walkTo(tw, chay, from.x + .6, -.6, 2.2)]);
-      await Promise.all([turnTo(tw, isaac, 0, .2), turnTo(tw, chay, 0, .2)]);
-      crew.forEach((q) => { q.mode = 'lift'; q.depth = 0; }); await tw.add(.3, (e) => crew.forEach((q) => (q.depth = e)));
-      await tw.add(.3, (e) => { crew.forEach((q) => (q.depth = 1 - e)); p.position.y = from.y + .5 * e; });
-      await Promise.all([turnTo(tw, isaac, Math.PI, .3), turnTo(tw, chay, Math.PI, .3)]);
-      crew.forEach((q) => throwAnim(tw, q, .9)); await tw.wait(.42);
-      const st = p.position.clone(), to = new THREE.Vector3(trailerX + slots[n][0], TR.bedY + LR, rig.position.z + slots[n][1]);
-      await tw.add(.6, (e, kk) => { p.position.lerpVectors(st, to, e); p.position.y += Math.sin(kk * Math.PI) * 1.3; p.rotation.x = e * Math.PI; }, ease.inOut);
-      p.rotation.set(0, k % 2 ? .06 : -.06, 0); shake = .05; setTimeout(() => (shake = 0), 140);
+      const p = pieces[k], from = p.position.clone(), end = PL / 2 + .32;
+      const to = new THREE.Vector3(trailerX + slots[n][0], TR.bedY + LR, rig.position.z + slots[n][1]);
+      await Promise.all([walkTo(tw, isaac, from.x - end, from.z - .05, 1.6, Math.PI / 2), walkTo(tw, chay, from.x + end, from.z - .05, 1.6, -Math.PI / 2)]);
+      crew.forEach((q) => { q.mode = 'carry'; q.armA = -.4; q.cr = 0; });
+      await tw.add(.4, (e) => crew.forEach((q) => { q.cr = .75 * e; q.armA = -.4 - .25 * e; }));
+      await tw.add(.55, (e) => { crew.forEach((q) => { q.cr = .75 * (1 - e); q.armA = -.65 - .2 * e; }); p.position.y = from.y + (.62 - from.y) * e; }, ease.inOut);
+      // walk it to the trailer, log between them
+      const cz = rig.position.z + 1.35, sx = isaac.g.position.x, ex = chay.g.position.x, mid = (sx + ex) / 2;
+      await Promise.all([turnTo(tw, isaac, Math.PI, .25), turnTo(tw, chay, Math.PI, .25)]);
+      const tx = to.x;
+      await Promise.all([walkTo(tw, isaac, tx - end, cz, 1.2, Math.PI, 'carrywalk', 'carry'), walkTo(tw, chay, tx + end, cz, 1.2, Math.PI, 'carrywalk', 'carry'), tw.add(Math.hypot(tx - mid, cz - from.z) / 1.2, (e) => { p.position.x = (isaac.g.position.x + chay.g.position.x) / 2; p.position.z = isaac.g.position.z; p.position.y = .62 + Math.abs(Math.sin(e * 14)) * .02; }, (t) => t)]);
+      // heave over the rail
+      const st = p.position.clone();
+      await tw.add(.85, (e) => {
+        crew.forEach((q) => { q.cr = e < .25 ? .35 * (e / .25) : .35 * Math.max(0, 1 - (e - .25) / .25); q.armA = -.85 - 1.0 * Math.sin(Math.min(1, e * 1.3) * Math.PI / 2); });
+        const over = ease.inOut(Math.max(0, (e - .2) / .8)); p.position.x = st.x; p.position.z = st.z + (to.z - st.z) * over;
+        p.position.y = e < .2 ? st.y - .12 * (e / .2) : e < .65 ? st.y - .12 + (1.7 - st.y + .12) * ease.out((e - .2) / .45) : 1.7 + (to.y - 1.7) * ease.in((e - .65) / .35);
+      }, (t) => t);
+      p.position.copy(to); p.rotation.set(0, k % 2 ? .04 : -.04, 0); shake = .05; setTimeout(() => (shake = 0), 140);
       for (let q = 0; q < 12; q++) mist.emit(to, new THREE.Vector3(0, .8, 0), 1.2, 0x8a7d68, 1.6, .9);
       tw.add(.35, (e) => (rig.position.y = -.05 * Math.sin(e * Math.PI) * (1 - e)), (t) => t);
-      await tw.wait(.2);
+      crew.forEach((q) => (q.mode = 'idle'));
+      await tw.wait(.15);
     }
     pieces.forEach((p) => rig.attach(p));
-    ys.textContent = 'Loaded'; tiles[1].classList.add('on');
+    ys.textContent = 'Loaded'; tiles[1]?.classList.add('on');
   }
   async function rakeIt() {
     say('Now the cleanup.', 'Raking');
-    await Promise.all([walkTo(tw, isaac, -9, 1.5, 3), walkTo(tw, chay, -9.6, 2.6, 3)]);
+    await Promise.all([walkTo(tw, isaac, -9, 1.5, 2.0), walkTo(tw, chay, -9.6, 2.6, 2.0)]);
     rakeA.visible = rakeB.visible = true; isaac.mode = chay.mode = 'rake';
     camTo([0, 2.2, 8.4], [0, .4, .9]);
-    await tw.add(4.2, (e, k) => {
+    const canopyLeaves = canopy.children;
+    await tw.add(7.0, (e, k) => {
       const xa = -9 + 18.5 * e;
-      isaac.g.position.set(xa, 0, 1.5); chay.g.position.set(xa - .8, 0, 2.6); isaac.g.rotation.y = chay.g.rotation.y = Math.PI / 2; isaac.ph = chay.ph = k * 60;
-      [[rakeA, isaac], [rakeB, chay]].forEach(([r, q]) => { r.position.set(q.g.position.x + .25, 1.05 + Math.sin(q.ph * 2) * .03, q.g.position.z); r.rotation.set(.66, Math.PI / 2, 0); r.position.x += Math.sin(q.ph * 2) * .1; });
+      isaac.g.position.set(xa, 0, 1.5); chay.g.position.set(xa - .8, 0, 2.6); isaac.g.rotation.y = chay.g.rotation.y = Math.PI / 2; isaac.ph = chay.ph = k * 18.5 * 4.2;
+      [[rakeA, isaac], [rakeB, chay]].forEach(([r, q]) => { const pull = Math.sin(q.ph); r.position.set(q.g.position.x + .25 + pull * .28, 1.05 + Math.max(0, pull) * .06, q.g.position.z); r.rotation.set(.66 - Math.max(0, pull) * .06, Math.PI / 2, 0); });
       clipPlane.constant = xa + 1.65; cam.look.x = xa * .3;
+      canopyLeaves.forEach((l) => { if (l.userData.gone || !l.visible) return; const w = l.getWorldPosition(new THREE.Vector3()); if (w.x < xa + 1.65) { l.userData.gone = 1; const f = l.position.clone(); tw.add(.7, (q) => { l.position.set(f.x + q * 2.2, f.y * (1 - q) + Math.sin(q * Math.PI) * .4, f.z - q * .4); l.scale.setScalar(1 - q * .9); }, ease.out).then(() => (l.visible = false)); } });
       debris.forEach((d) => { if (!d.userData.gone && d.position.x < xa + 1.65) { d.userData.gone = 1; const f = d.position.clone(); tw.add(.8, (q) => { d.position.set(f.x + q * 2.5, f.y + Math.sin(q * Math.PI) * .6, f.z - q * .5); d.scale.multiplyScalar(.96); }, ease.out).then(() => (d.visible = false)); } });
     }, (t) => t);
     rakeA.visible = rakeB.visible = false; crew.forEach((q) => (q.mode = 'idle'));
   }
   async function leave() {
     say('Hauled off.', 'Done');
-    await Promise.all([walkTo(tw, isaac, rig.position.x + .3, -1.6, 3.2), walkTo(tw, chay, rig.position.x - .2, -1.6, 3.2)]);
+    await Promise.all([walkTo(tw, isaac, rig.position.x + .3, -1.6, 1.8), walkTo(tw, chay, rig.position.x - .2, -1.6, 1.8)]);
     crew.forEach((q) => (q.g.visible = false));
     camTo([3.5, 2.2, 7.5], [7, .9, -2.4]);
     let lx = rig.position.x; const x0 = rig.position.x;
@@ -619,11 +640,11 @@ function stormScene(el) {
     rig.visible = false;
   }
   async function finale() {
-    say('Like it never happened.', 'Done'); ys.classList.add('ok'); tiles[2].classList.add('on');
+    say('Like it never happened.', 'Done'); ys.classList.add('ok'); tiles[2]?.classList.add('on');
     camTo([0, 2.6, 9.6], [0, 1.0, -1]);
     await Promise.all([shift('morning', 'sunny', 2.4), tw.add(2.4, (e) => spk.forEach((s, i) => (s.material.opacity = Math.max(0, Math.sin((e * 3 + i * .3) * Math.PI)) * .9 * e)))]);
     // homeowners come out to their clean yard
-    ownA.g.position.set(-10, 0, 1.2); ownB.g.position.set(-10.8, 0, 2.0); owners.forEach((q) => { q.g.visible = true; q.mode = 'idle'; });
+    ownA.g.position.set(-6.5, 0, 1.2); ownB.g.position.set(-7.2, 0, 2.0); owners.forEach((q) => { q.g.visible = true; q.mode = 'idle'; });
     camTo([-.4, 1.7, 6.4], [-.6, 1.0, .9]);
     await Promise.all([walkTo(tw, ownA, -1.0, 1.1, 1.6, .25), walkTo(tw, ownB, -1.8, 1.7, 1.6, .55)]);
     owners.forEach((q) => (q.mode = 'look'));
@@ -645,7 +666,7 @@ function stormScene(el) {
     for (;;) {
       await strike(); await tw.wait(.6); await morning(); await homeowner(); await crewArrives();
       for (const i of [1, 0, 2]) await cut(i);
-      tiles[0].classList.add('on'); say('Cut to size.', 'Cut'); scene.attach(saw); saw.visible = false;
+      tiles[0]?.classList.add('on'); say('Cut to size.', 'Cut'); scene.attach(saw); saw.visible = false;
       await walkTo(tw, chay, 2.2, -.9, 2); await load(); await rakeIt(); await leave(); await finale(); reset();
     }
   }
