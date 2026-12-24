@@ -161,9 +161,12 @@ function stage(el, { bg, exposure = 1, bloom = [.5, .5, .85], speed = 1 }) {
   let lw = 0, lh = 0; const size = () => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h || (w === lw && h === lh)) return; lw = w; lh = h; renderer.setSize(w, h, false); composer.setSize(w, h); bp.resolution.set(w / 2, h / 2); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   new ResizeObserver(size).observe(el); size();
   let visible = false, last = 0, tick = null;
-  new IntersectionObserver((es) => { visible = es[0].isIntersecting; if (visible) { last = performance.now(); requestAnimationFrame(loop); } }, { threshold: 0 }).observe(el);
+  let running = false;
+  const kick = () => { if (running || !visible || document.hidden) return; running = true; last = performance.now(); requestAnimationFrame(loop); };
+  new IntersectionObserver((es) => { visible = es[0].isIntersecting; kick(); }, { threshold: 0 }).observe(el);
+  document.addEventListener('visibilitychange', kick);
   function loop(now) {
-    if (!visible || document.hidden) return;
+    if (!visible || document.hidden) { running = false; return; }
     const dt = Math.min(.05, (now - last) / 1000) * speed; last = now;
     tick && tick(dt, now / 1000);
     composer.render();
@@ -758,7 +761,7 @@ function stormScene(el) {
       tiles[0]?.classList.add('on'); say('Cut to size.', 'Cut'); sawHeld = false; saw.visible = false; await load(); await pickUp(); await rakeIt(); await leave(); await finale(); reset();
     }
   }
-  let started = location.search.includes('debug3d') ? 1 : 0; new IntersectionObserver((es) => { if (es[0].isIntersecting && !started) { started = 1; setTimeout(play, 300); } }, { threshold: .4 }).observe(el);
+  let started = location.search.includes('debug3d') ? 1 : 0; const need = () => Math.min(.8, innerHeight / Math.max(1, el.getBoundingClientRect().height) * .8); const so = new IntersectionObserver((es) => { const e = es[0]; if (!started && e.isIntersecting && e.intersectionRatio >= need() - .01) { started = 1; so.disconnect(); setTimeout(play, 450); } }, { threshold: [0, .2, .4, .5, .6, .7, .75, .8, .9, 1] }); so.observe(el);
 
   let nextFlash = 3;
   S.tick = (dt, t) => {
