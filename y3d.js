@@ -7,7 +7,6 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const $ = (id) => document.getElementById(id);
 const RM = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -148,24 +147,22 @@ function stage(el, { bg, exposure = 1, bloom = [.5, .5, .85] }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = exposure;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  let dpr = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr);
+  const dpr = Math.min(devicePixelRatio || 1, innerWidth < 700 ? 1.5 : 2); renderer.setPixelRatio(dpr);
   const scene = new THREE.Scene(); if (bg) scene.background = new THREE.Color(bg);
   const camera = new THREE.PerspectiveCamera(38, 2, .1, 3000);
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const bp = new UnrealBloomPass(new THREE.Vector2(256, 256), bloom[0], bloom[1], bloom[2]); composer.addPass(bp);
   composer.addPass(new OutputPass());
-  const size = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); composer.setSize(w, h); bp.resolution.set(w / 2, h / 2); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  let lw = 0, lh = 0; const size = () => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h || (w === lw && h === lh)) return; lw = w; lh = h; renderer.setSize(w, h, false); composer.setSize(w, h); bp.resolution.set(w / 2, h / 2); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   new ResizeObserver(size).observe(el); size();
-  let visible = false, last = 0, frames = 0, acc = 0, tick = null;
+  let visible = false, last = 0, tick = null;
   new IntersectionObserver((es) => { visible = es[0].isIntersecting; if (visible) { last = performance.now(); requestAnimationFrame(loop); } }, { threshold: 0 }).observe(el);
   function loop(now) {
     if (!visible || document.hidden) return;
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     tick && tick(dt, now / 1000);
     composer.render();
-    frames++; acc += dt;
-    if (acc > 1.2) { const fps = frames / acc; frames = 0; acc = 0; if (fps < 42 && dpr > .8) { dpr = Math.max(.75, dpr - .25); renderer.setPixelRatio(dpr); size(); } }
     requestAnimationFrame(loop);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) { last = performance.now(); requestAnimationFrame(loop); } });
@@ -194,10 +191,51 @@ function particles(scene, n, geo, mat) {
 }
 
 // ====================================================================
-// JUNK TRAILER (studio)
+// CREW (stylized 3D guys built from primitives)
+// ====================================================================
+function person({ shirt, pants, hat, hatColor = 0xc4913f, skin = 0xc99a73 }) {
+  const mat = (c, r = .85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  const S = mat(shirt), P = mat(pants), K = mat(skin, .6), B = mat(0x4a3628, .7), H = mat(hatColor, .7);
+  const cap = (r, l, m) => { const x = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 12), m); x.castShadow = true; return x; };
+  const g = new THREE.Group(), hips = new THREE.Group(); hips.position.y = .95; g.add(hips);
+  const torso = new THREE.Group(); hips.add(torso);
+  const body = cap(.17, .34, S); body.position.y = .3; body.scale.set(1, 1, .72); torso.add(body);
+  const head = new THREE.Group(); head.position.y = .64; torso.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(.115, 20, 16), K); skull.position.y = .12; skull.scale.set(1, 1.08, 1); skull.castShadow = true; head.add(skull);
+  const neck = cap(.05, .06, K); neck.position.y = .01; head.add(neck);
+  if (hat === 'cap') { const d = new THREE.Mesh(new THREE.SphereGeometry(.122, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), H); d.position.y = .15; head.add(d); const brim = new THREE.Mesh(new THREE.BoxGeometry(.2, .018, .14), H); brim.position.set(0, .16, .15); brim.rotation.x = .12; head.add(brim); }
+  else { const d = new THREE.Mesh(new THREE.SphereGeometry(.128, 20, 12, 0, Math.PI * 2, 0, Math.PI * .58), H); d.position.y = .13; d.scale.y = 1.15; head.add(d); const pom = new THREE.Mesh(new THREE.SphereGeometry(.035, 10, 8), H); pom.position.y = .29; head.add(pom); }
+  const arm = (side) => { const sh = new THREE.Group(); sh.position.set(side * .22, .52, 0); torso.add(sh); const up = cap(.055, .2, S); up.position.y = -.13; sh.add(up); const el = new THREE.Group(); el.position.y = -.27; sh.add(el); const fo = cap(.048, .18, K); fo.position.y = -.12; el.add(fo); const hand = new THREE.Mesh(new THREE.SphereGeometry(.052, 10, 8), K); hand.position.y = -.26; el.add(hand); return { sh, el, hand }; };
+  const leg = (side) => { const hp = new THREE.Group(); hp.position.set(side * .1, 0, 0); hips.add(hp); const th = cap(.078, .3, P); th.position.y = -.22; hp.add(th); const kn = new THREE.Group(); kn.position.y = -.45; hp.add(kn); const sn = cap(.066, .3, P); sn.position.y = -.21; kn.add(sn); const bt = new THREE.Mesh(new THREE.BoxGeometry(.12, .09, .25), B); bt.position.set(0, -.44, .04); bt.castShadow = true; kn.add(bt); return { hp, kn }; };
+  const L = arm(1), Rr = arm(-1), LL = leg(1), RL = leg(-1);
+  const p = { g, hips, torso, head, L, R: Rr, LL, RL, ph: 0, mode: 'idle', k: 0, depth: 0, reach: 0 };
+  p.reset = () => { hips.position.y = .95; torso.rotation.set(0, 0, 0); head.rotation.set(0, 0, 0); for (const a of [L, Rr]) { a.sh.rotation.set(0, 0, 0); a.el.rotation.set(0, 0, 0); } for (const l of [LL, RL]) { l.hp.rotation.set(0, 0, 0); l.kn.rotation.set(0, 0, 0); } L.sh.rotation.z = .08; Rr.sh.rotation.z = -.08; };
+  p.crouch = (c) => { hips.position.y = .95 - .32 * c; for (const l of [LL, RL]) { l.hp.rotation.x = -1.05 * c; l.kn.rotation.x = 1.9 * c; } torso.rotation.x = .25 * c; };
+  p.pose = (t) => {
+    p.reset(); const m = p.mode;
+    if (m === 'idle') { torso.rotation.x = Math.sin(t * 1.6) * .015; L.sh.rotation.x = Math.sin(t * 1.6) * .03; Rr.sh.rotation.x = -Math.sin(t * 1.6) * .03; }
+    if (m === 'walk' || m === 'rake') { const s = Math.sin(p.ph), c = Math.cos(p.ph); LL.hp.rotation.x = s * .55; RL.hp.rotation.x = -s * .55; LL.kn.rotation.x = Math.max(0, -c) * .7; RL.kn.rotation.x = Math.max(0, c) * .7; hips.position.y = .95 + Math.abs(c) * .03; if (m === 'walk') { L.sh.rotation.x = -s * .45; Rr.sh.rotation.x = s * .45; L.el.rotation.x = -.25; Rr.el.rotation.x = -.25; } else { torso.rotation.x = .18; const pp = Math.sin(p.ph * 2) * .18; L.sh.rotation.x = -1.0 + pp; Rr.sh.rotation.x = -.75 + pp; L.el.rotation.x = -.35; Rr.el.rotation.x = -.6; L.sh.rotation.z = -.25; Rr.sh.rotation.z = .35; } }
+    if (m === 'throw') { const k = p.k; let c, a; if (k < .42) { const e = k / .42; c = .55 * e; a = .5 * e; } else if (k < .68) { const e = (k - .42) / .26; c = .55 * (1 - e); a = .5 - 3.1 * e; } else { const e = (k - .68) / .32; c = 0; a = -2.6 * (1 - e); } p.crouch(c); torso.rotation.x += a < 0 ? a * -.08 : .1; for (const s of [L, Rr]) { s.sh.rotation.x = a; s.el.rotation.x = -.35; } L.sh.rotation.z = -.12; Rr.sh.rotation.z = .12; }
+    if (m === 'lift') { p.crouch(p.depth); for (const s of [L, Rr]) { s.sh.rotation.x = -.9 - p.depth * .3; s.el.rotation.x = -.3; } L.sh.rotation.z = -.15; Rr.sh.rotation.z = .15; }
+    if (m === 'saw') { p.crouch(p.depth * .8); torso.rotation.x += .2 + p.depth * .2; for (const s of [L, Rr]) { s.sh.rotation.x = -1.0 - p.depth * .25; s.el.rotation.x = -.45 + p.depth * .2; } L.sh.rotation.z = -.2; Rr.sh.rotation.z = .25; }
+  };
+  p.reset(); return p;
+}
+const faceTo = (p, x, z) => Math.atan2(x - p.g.position.x, z - p.g.position.z);
+function walkTo(tw, p, x, z, spd = 1.5, faceAfter = null) {
+  const sx = p.g.position.x, sz = p.g.position.z, d = Math.hypot(x - sx, z - sz); if (d < .02) { if (faceAfter != null) p.g.rotation.y = faceAfter; return Promise.resolve(); }
+  const ry0 = p.g.rotation.y, ry = Math.atan2(x - sx, z - sz); let dr = ((ry - ry0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  p.mode = 'walk';
+  return tw.add(d / spd, (e, k) => { p.g.position.set(sx + (x - sx) * k, 0, sz + (z - sz) * k); p.g.rotation.y = ry0 + dr * Math.min(1, k * 5); p.ph = k * d * 4.2; }, (t) => t).then(() => { p.mode = 'idle'; if (faceAfter != null) p.g.rotation.y = faceAfter; });
+}
+const turnTo = (tw, p, ry, dur = .3) => { const r0 = p.g.rotation.y; let dr = ((ry - r0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return tw.add(dur, (e) => (p.g.rotation.y = r0 + dr * e)); };
+const throwAnim = (tw, p, dur = .9) => { p.mode = 'throw'; return tw.add(dur, (e, k) => (p.k = k), (t) => t).then(() => (p.mode = 'idle')); };
+
+// ====================================================================
+// JUNK TRAILER (studio, auto timelapse)
 // ====================================================================
 function junkScene(el) {
-  const S = stage(el, { bg: 0xeeeef1, exposure: .95, bloom: [.12, .3, 1.6] });
+  const S = stage(el, { bg: 0xeeeef1, exposure: .95, bloom: [0, .3, 2] });
   const { scene, camera, renderer } = S;
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .55;
   scene.fog = new THREE.Fog(0xeeeef1, 18, 40);
@@ -209,13 +247,13 @@ function junkScene(el) {
 
   const T = trailer(4.2, 2.0); scene.add(T.g); T.g.position.set(-.4, 0, 0);
   const cargo = new THREE.Group(); T.g.add(cargo);
-  camera.position.set(4.4, 2.7, 5.3);
-  const ctl = new OrbitControls(camera, renderer.domElement); ctl.target.set(-.2, .9, 0); ctl.enableZoom = false; ctl.enablePan = false; ctl.enableDamping = true; ctl.minPolarAngle = .55; ctl.maxPolarAngle = 1.35; ctl.rotateSpeed = .55;
-  const fine = matchMedia('(pointer:fine)').matches; ctl.enabled = fine; if (!fine) renderer.domElement.style.touchAction = 'pan-y';
-  let user = 0; ctl.addEventListener('start', () => (user = 1)); ctl.addEventListener('end', () => (user = 0));
-  ctl.update();
+  camera.position.set(4.4, 2.7, 5.3); camera.lookAt(-.2, .9, -.3);
 
-  // ---- cargo models (meters). foot = [w(x), h, d(z)], slot = [x,z]
+  const isaac = person({ shirt: 0x5d6168, pants: 0x34425a, hat: 'cap' });
+  const chay = person({ shirt: 0x2a2d33, pants: 0x4a4a42, hat: 'beanie' });
+  isaac.g.position.set(.9, 0, -2.25); chay.g.position.set(-1.5, 0, -2.25); scene.add(isaac.g, chay.g);
+  const crew = [isaac, chay];
+
   const fab = new THREE.MeshStandardMaterial({ map: TX.fabric, roughness: .95 }), fab2 = new THREE.MeshStandardMaterial({ map: TX.fabric, color: 0xd0c5b5, roughness: .95 });
   const items = [
     ['couch', () => { const g = new THREE.Group(); g.add(box(2.0, .32, .9, fab, .08, 0, .26, 0), box(1.84, .5, .26, fab, .1, 0, .6, -.32), box(.22, .5, .9, fab2, .08, -.92, .45, 0), box(.22, .5, .9, fab2, .08, .92, .45, 0), box(.88, .14, .6, fab2, .06, -.45, .48, .1), box(.88, .14, .6, fab2, .06, .45, .48, .1)); for (const x of [-.9, .9]) for (const z of [-.35, .35]) g.add(box(.06, .1, .06, M.dark, 0, x, .05, z)); return g; }, [2.0, .85, .9], [-1.0, .5]],
@@ -230,351 +268,341 @@ function junkScene(el) {
     ['carpet', () => { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, 2.1, 24), new THREE.MeshStandardMaterial({ map: TX.carpet, roughness: .95 })); c.rotation.z = Math.PI / 2; c.position.y = .18; c.castShadow = true; g.add(c); return g; }, [2.1, .36, .36], [-.5, 0]],
   ];
   const order = [2, 0, 3, 4, 8, 6, 1, 7, 5, 9];
+  const heavy = new Set([0, 1, 2, 9]);
   const objs = items.map(([, f]) => { const o = f(); o.visible = false; o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); cargo.add(o); return o; });
-  const on = new Set(), placed = new Map();
+  const on = new Set();
   const tw = tweener();
   const dust = particles(scene, 120, new THREE.IcosahedronGeometry(.05, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .55 }));
-  let bounce = 0, bv = 0;
+  let bounce = 0, bv = 0, turn = 0;
 
   function layout() {
-    const tops = [];
-    const res = new Map();
+    const tops = [], res = new Map();
     for (const i of order) {
       if (!on.has(i)) continue;
-      const [, , f, s] = items[i];
-      let y = T.bedY;
+      const [, , f, s] = items[i]; let y = T.bedY;
       for (const q of tops) if (Math.abs(q.x - s[0]) < (q.w + f[0]) / 2 - .05 && Math.abs(q.z - s[1]) < (q.d + f[2]) / 2 - .05) y = Math.max(y, q.top);
-      tops.push({ x: s[0], z: s[1], w: f[0], d: f[2], top: y + f[1] });
-      res.set(i, new THREE.Vector3(s[0], y, s[1]));
+      tops.push({ x: s[0], z: s[1], w: f[0], d: f[2], top: y + f[1] }); res.set(i, new THREE.Vector3(s[0], y, s[1]));
     }
     return res;
   }
-  function apply(newI) {
-    const L = layout();
-    L.forEach((p, i) => {
-      const o = objs[i];
-      if (i === newI && !RM) {
-        o.visible = true;
-        const start = cargo.worldToLocal(new THREE.Vector3(7, 3.2, 4.5));
-        const peak = new THREE.Vector3((start.x + p.x) / 2, Math.max(start.y, p.y) + 2.4, (start.z + p.z) / 2);
-        const spin = new THREE.Vector3(R(-1, 1), R(2, 5) * (rnd() < .5 ? -1 : 1), R(-1, 1));
-        tw.add(.95, (e, k) => {
-          const a = 1 - k, b = k; // quadratic bezier for the arc
-          o.position.set(a * a * start.x + 2 * a * b * peak.x + b * b * p.x, a * a * start.y + 2 * a * b * peak.y + b * b * p.y, a * a * start.z + 2 * a * b * peak.z + b * b * p.z);
-          o.rotation.set(spin.x * (1 - e), spin.y * (1 - e), spin.z * (1 - e));
-          o.scale.setScalar(.6 + .4 * Math.min(1, k * 1.6));
-        }, (t) => t).then(() => {
-          o.position.copy(p); o.rotation.set(0, 0, 0); o.scale.setScalar(1);
-          bv -= .9 + items[i][2][1] * .35;
-          const w = cargo.localToWorld(p.clone());
-          for (let k = 0; k < 18; k++) dust.emit(w, new THREE.Vector3(0, 1.2, 0), 1.4, 0xd8d2c6, 1, .9);
-          tw.add(.25, (e) => o.scale.set(1 + .06 * Math.sin(e * Math.PI), 1 - .08 * Math.sin(e * Math.PI), 1 + .06 * Math.sin(e * Math.PI)), (t) => t);
-        });
-      } else if (o.visible) {
-        const from = o.position.clone();
-        tw.add(.45, (e) => o.position.lerpVectors(from, p, e), ease.back);
-      } else { o.visible = true; o.position.copy(p); }
-      placed.set(i, p);
-    });
-    objs.forEach((o, i) => { if (!on.has(i) && o.visible) { const from = o.position.clone(); tw.add(.5, (e) => { o.position.set(from.x + e * 4, from.y + Math.sin(e * Math.PI) * 2 + e * 2, from.z + e * 3); o.rotation.y = e * 4; o.scale.setScalar(1 - e); }, ease.in).then(() => { if (!on.has(i)) { o.visible = false; o.scale.setScalar(1); o.rotation.set(0, 0, 0); } }); } });
+  async function toss(i) {
+    on.add(i); const p = layout().get(i), o = objs[i];
+    const both = heavy.has(i), thrower = turn++ % 2 ? chay : isaac;
+    const who = both ? crew : [thrower];
+    // walk the thrower(s) to stand behind the slot
+    const wx = (q, idx) => (both ? cargo.localToWorld(p.clone()).x + (idx ? -.55 : .55) : cargo.localToWorld(p.clone()).x);
+    await Promise.all(who.map((q, idx) => walkTo(tw, q, Math.max(-2.3, Math.min(1.6, wx(q, idx))), -2.25, 2.4, 0)));
+    who.forEach((q) => throwAnim(tw, q, .95));
+    await tw.wait(.5);
+    const hand = new THREE.Vector3(); who.forEach((q) => { const v = new THREE.Vector3(); q.R.hand.getWorldPosition(v); hand.add(v); }); hand.divideScalar(who.length);
+    const start = cargo.worldToLocal(hand.clone());
+    const peak = new THREE.Vector3((start.x + p.x) / 2, Math.max(start.y, p.y) + 1.1, (start.z + p.z) / 2);
+    o.visible = true; o.scale.setScalar(1);
+    const spin = new THREE.Vector3(R(-.4, .4), R(-.8, .8), R(-.3, .3));
+    await tw.add(.7, (e, k) => { const a = 1 - k, b = k; o.position.set(a * a * start.x + 2 * a * b * peak.x + b * b * p.x, a * a * start.y + 2 * a * b * peak.y + b * b * p.y, a * a * start.z + 2 * a * b * peak.z + b * b * p.z); o.rotation.set(spin.x * (1 - e), spin.y * (1 - e), spin.z * (1 - e)); }, (t) => t);
+    o.position.copy(p); o.rotation.set(0, 0, 0);
+    bv -= .9 + items[i][2][1] * .35;
+    const w = cargo.localToWorld(p.clone()); for (let k = 0; k < 16; k++) dust.emit(w, new THREE.Vector3(0, 1.1, 0), 1.3, 0xd8d2c6, 1, .9);
+    tw.add(.25, (e) => o.scale.set(1 + .06 * Math.sin(e * Math.PI), 1 - .08 * Math.sin(e * Math.PI), 1 + .06 * Math.sin(e * Math.PI)), (t) => t);
+    dispatchEvent(new CustomEvent('junkstate', { detail: [...on] }));
   }
-  addEventListener('junk', (e) => { const { i, on: v } = e.detail; v ? on.add(i) : on.delete(i); apply(v ? i : -1); });
-  (window.__junkSel || []).forEach((i) => on.add(i)); if (on.size) apply(-1);
+  function clearAll() {
+    on.clear(); dispatchEvent(new CustomEvent('junkstate', { detail: [] }));
+    objs.forEach((o, i) => { if (!o.visible) return; const f = o.position.clone(); tw.add(.55, (e) => { o.position.set(f.x + e * 1.5, f.y + Math.sin(e * Math.PI) * 1.2, f.z + e * 3); o.scale.setScalar(1 - e); }, ease.in, i * .05).then(() => { o.visible = false; o.scale.setScalar(1); }); });
+  }
+  async function play() {
+    for (;;) {
+      for (const i of order) { await toss(i); await tw.wait(.25); }
+      await Promise.all([walkTo(tw, isaac, .9, -2.25, 2, 0), walkTo(tw, chay, -1.5, -2.25, 2, 0)]);
+      await tw.wait(3); clearAll(); await tw.wait(1.8);
+    }
+  }
+  let started = 0; new IntersectionObserver((es) => { if (es[0].isIntersecting && !started) { started = 1; setTimeout(play, 400); } }, { threshold: .35 }).observe(el);
 
-  let ang = 0;
   S.tick = (dt, t) => {
-    tw.step(dt); dust.step(dt);
+    tw.step(dt); dust.step(dt); crew.forEach((q) => q.pose(t));
     bv += (-bounce * 60 - bv * 9) * dt; bounce += bv * dt; T.g.position.y = bounce * .05; T.g.rotation.z = bounce * .01;
-    if (!user && fine) { ang = Math.sin(t * .25) * .18; }
-    if (!fine) { ang = Math.sin(t * .25) * .2; camera.position.set(-.2 + Math.sin(.68 + ang) * 7.4, 2.9, Math.cos(.68 + ang) * 7.4); camera.lookAt(-.2, .9, 0); }
-    else if (!user) { const r = Math.hypot(camera.position.x - ctl.target.x, camera.position.z - ctl.target.z); const base = Math.atan2(camera.position.x - ctl.target.x, camera.position.z - ctl.target.z); const tgt = .68 + ang; const nb = base + (tgt - base) * .02; camera.position.x = ctl.target.x + Math.sin(nb) * r; camera.position.z = ctl.target.z + Math.cos(nb) * r; }
-    if (fine) ctl.update();
+    const ang = Math.sin(t * .22) * .12, rr = camera.aspect < 1.2 ? 9 : 7.6;
+    camera.position.set(-.2 + Math.sin(.68 + ang) * rr, 3.0, -.3 + Math.cos(.68 + ang) * rr); camera.lookAt(-.2, .95, -.4);
   };
 }
 
 // ====================================================================
-// STORM CLEANUP
+// STORM CLEANUP (auto timelapse: night strike, call, next morning, cleanup)
 // ====================================================================
 function stormScene(el) {
   const S = stage(el, { exposure: .9, bloom: [.65, .55, .86] });
   const { scene, camera, renderer } = S;
   renderer.localClippingEnabled = true;
   const tw = tweener();
-  // sky
   const sky = new Sky(); sky.scale.setScalar(2000); scene.add(sky);
-  const U = sky.material.uniforms; const sun = new THREE.Vector3();
-  const skyState = { el: -1.2, turb: 12, ray: .8 };
-  const setSky = () => { U.turbidity.value = skyState.turb; U.rayleigh.value = skyState.ray; U.mieCoefficient.value = .006; U.mieDirectionalG.value = .85; sun.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - skyState.el), THREE.MathUtils.degToRad(-115)); U.sunPosition.value.copy(sun); };
-  setSky();
+  const U = sky.material.uniforms, sun = new THREE.Vector3();
   const pm = new THREE.PMREMGenerator(renderer);
-  const envFrom = () => { const s2 = new THREE.Scene(); const sk = new Sky(); sk.scale.setScalar(1000); Object.keys(U).forEach((k) => { if (sk.material.uniforms[k]) sk.material.uniforms[k].value = U[k].value.clone ? U[k].value.clone() : U[k].value; }); s2.add(sk); return pm.fromScene(s2).texture; };
-  const envStorm = envFrom();
-  scene.environment = envStorm; scene.environmentIntensity = .5;
-  scene.fog = new THREE.FogExp2(0x161c23, .03);
   const hemi = new THREE.HemisphereLight(0x7f8ea3, 0x1e2618, 1.25); scene.add(hemi);
-  const dir = new THREE.DirectionalLight(0xb3c4dc, 1.8); dir.position.set(-6, 8, 5); dir.castShadow = true; dir.shadow.mapSize.set(2048, 2048); dir.shadow.bias = -.0005; dir.shadow.normalBias = .02;
-  Object.assign(dir.shadow.camera, { left: -9, right: 9, top: 7, bottom: -5, near: 1, far: 40 }); scene.add(dir);
+  const dir = new THREE.DirectionalLight(0xb3c4dc, 1.8); dir.castShadow = true; dir.shadow.mapSize.set(2048, 2048); dir.shadow.bias = -.0005; dir.shadow.normalBias = .02;
+  Object.assign(dir.shadow.camera, { left: -10, right: 10, top: 8, bottom: -6, near: 1, far: 60 }); scene.add(dir, dir.target);
   const keyS = new THREE.SpotLight(0xd4def0, 140, 30, .42, .75, 1.6); keyS.position.set(-3.5, 6.5, 6); keyS.target.position.set(0, .4, 0); keyS.castShadow = true; keyS.shadow.mapSize.set(1024, 1024); keyS.shadow.bias = -.0004; scene.add(keyS, keyS.target);
   const flash = new THREE.PointLight(0xcfe0ff, 0, 60, 1.2); flash.position.set(-4, 14, -10); scene.add(flash);
-
-  // clouds
+  scene.fog = new THREE.FogExp2(0x161c23, .03);
   const cloudMat = new THREE.MeshBasicMaterial({ map: TX.cloud, transparent: true, opacity: .85, depthWrite: false, color: 0x39424d, fog: false });
   const clouds = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), cloudMat); clouds.rotation.x = Math.PI / 2; clouds.position.y = 16; scene.add(clouds);
+  const puddleMat = new THREE.MeshStandardMaterial({ color: 0x46566a, roughness: .06, metalness: .35, transparent: true, opacity: .55 });
+  const rainMat = new THREE.LineBasicMaterial({ color: 0xaebfd0, transparent: true, opacity: .32 });
+
+  // lighting presets
+  const PR = {
+    night: { el: -1.2, turb: 12, ray: .8, fog: 0x161c23, fd: .03, hs: 0x7f8ea3, hg: 0x1e2618, hi: 1.25, dc: 0xb3c4dc, di: 1.8, dp: [-6, 8, 5], ex: .9, key: 140, cl: .85, cc: 0x39424d, rain: .32, pud: .55, env: .5, bl: .65 },
+    morning: { el: 7, turb: 6, ray: 1.8, fog: 0x8d9aa6, fd: .011, hs: 0xcad8e8, hg: 0x3b4730, hi: 1.05, dc: 0xffd8ad, di: 2.8, dp: [-9, 4.5, 3], ex: .74, key: 0, cl: .4, cc: 0xc9d0d8, rain: 0, pud: .5, env: .7, bl: .22 },
+    sunny: { el: 22, turb: 3.2, ray: 1.3, fog: 0xc9d3d6, fd: .006, hs: 0xe4ecf5, hg: 0x5b6a3a, hi: .55, dc: 0xfff0d2, di: 3.8, dp: [-5, 10, 7], ex: .64, key: 0, cl: .18, cc: 0xffffff, rain: 0, pud: .18, env: .4, bl: .14 },
+  };
+  const ca = new THREE.Color(), cb = new THREE.Color();
+  function setLight(a, b, e) {
+    const L = (k) => a[k] + (b[k] - a[k]) * e, C = (k, tgt) => tgt.copy(ca.set(a[k])).lerp(cb.set(b[k]), e);
+    U.turbidity.value = L('turb'); U.rayleigh.value = L('ray'); U.mieCoefficient.value = .006; U.mieDirectionalG.value = .85;
+    sun.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - L('el')), THREE.MathUtils.degToRad(-115)); U.sunPosition.value.copy(sun);
+    C('fog', scene.fog.color); scene.fog.density = L('fd'); C('hs', hemi.color); C('hg', hemi.groundColor); hemi.intensity = L('hi');
+    C('dc', dir.color); dir.intensity = L('di'); dir.position.set(a.dp[0] + (b.dp[0] - a.dp[0]) * e, a.dp[1] + (b.dp[1] - a.dp[1]) * e, a.dp[2] + (b.dp[2] - a.dp[2]) * e);
+    renderer.toneMappingExposure = L('ex'); keyS.intensity = L('key'); cloudMat.opacity = L('cl'); C('cc', cloudMat.color); rainMat.opacity = L('rain'); puddleMat.opacity = L('pud');
+    scene.environmentIntensity = L('env'); S.bp.strength = L('bl');
+  }
+  const envOf = (p) => { setLight(p, p, 0); const s2 = new THREE.Scene(); const sk = new Sky(); sk.scale.setScalar(1000); for (const k in U) if (sk.material.uniforms[k]) sk.material.uniforms[k].value = U[k].value.clone ? U[k].value.clone() : U[k].value; s2.add(sk); return pm.fromScene(s2).texture; };
+  const ENV = { night: envOf(PR.night), morning: envOf(PR.morning), sunny: envOf(PR.sunny) };
+  let phase = 'night'; setLight(PR.night, PR.night, 0); scene.environment = ENV.night;
+  if (location.search.includes('debug3d')) window.__look = (n) => { setLight(PR[n], PR[n], 0); scene.environment = ENV[n]; trees.material = n === 'night' ? treeNight : treeDay; phase = 'x'; if (n !== 'night') { treeG.rotation.set(0, 0, 0); canopy.visible = false; pieces.forEach((p) => { scene.attach(p); p.position.copy(p.userData.home); }); rig.visible = true; rig.position.x = 5.55; } };
+  const shift = async (from, to, dur) => { await tw.add(dur, (e) => { setLight(PR[from], PR[to], e); if (e > .5 && phase !== to) { phase = to; scene.environment = ENV[to]; } }, ease.inOut); phase = to; scene.environment = ENV[to]; };
 
   // ground
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: TX.grass, roughness: .92 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), -30);
   const mow = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), new THREE.MeshStandardMaterial({ map: TX.mow, roughness: .9, clippingPlanes: [clipPlane] })); mow.rotation.x = -Math.PI / 2; mow.position.set(0, .004, 0); mow.receiveShadow = true; scene.add(mow);
-  const puddleMat = new THREE.MeshStandardMaterial({ color: 0x46566a, roughness: .06, metalness: .35, transparent: true, opacity: .55 });
-  const puddles = [[-2.2, 2.2, 1.3, .55], [2.6, 2.8, 1.7, .6], [-5, .4, 1, .4], [5.4, 1.2, 1.1, .45]].map(([x, z, a, b]) => { const p = new THREE.Mesh(new THREE.CircleGeometry(1, 40), puddleMat); p.rotation.x = -Math.PI / 2; p.scale.set(a, b, 1); p.position.set(x, .006, z); p.receiveShadow = true; scene.add(p); return p; });
-
-  // grass blades
+  [[-2.2, 2.2, 1.3, .55], [2.6, 2.8, 1.7, .6], [-5, .4, 1, .4], [5.4, 1.2, 1.1, .45]].forEach(([x, z, a, b]) => { const p = new THREE.Mesh(new THREE.CircleGeometry(1, 40), puddleMat); p.rotation.x = -Math.PI / 2; p.scale.set(a, b, 1); p.position.set(x, .006, z); p.receiveShadow = true; scene.add(p); });
   const bladeGeo = new THREE.PlaneGeometry(.035, .24, 1, 2); bladeGeo.translate(0, .12, 0);
   { const p = bladeGeo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > .2) p.setX(i, 0); }
   const blades = new THREE.InstancedMesh(bladeGeo, new THREE.MeshStandardMaterial({ roughness: .8, side: THREE.DoubleSide }), 4200);
   { const d = new THREE.Object3D(), c = new THREE.Color(); for (let i = 0; i < 4200; i++) { d.position.set(R(-11, 11), 0, R(-4, 3.8)); d.rotation.set(R(-.25, .25), R(0, 6.28), R(-.25, .25)); d.scale.set(1, R(.5, 1.1), 1); d.updateMatrix(); blades.setMatrixAt(i, d.matrix); blades.setColorAt(i, c.setHSL(R(.2, .28), R(.4, .6), R(.12, .24))); } }
   blades.receiveShadow = true; scene.add(blades);
-
-  // distant tree line
   const trees = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 9), new THREE.MeshBasicMaterial({ color: 0x0b110d, fog: false }), 220);
   { const d = new THREE.Object3D(); for (let i = 0; i < 220; i++) { const h = R(5, 10); d.position.set(R(-50, 50), h / 2 - .5, R(-24, -36)); d.scale.set(R(1.4, 2.6), h, R(1.4, 2.6)); d.updateMatrix(); trees.setMatrixAt(i, d.matrix); } } scene.add(trees);
+  const treeDay = new THREE.MeshStandardMaterial({ color: 0x24361f, roughness: 1 }), treeNight = trees.material;
 
-  // log (4 pieces)
+  // log pieces + standing tree
   const LR = .42, PL = 1.5, xs = [-2.25, -.75, .75, 2.25];
   const pieces = xs.map((x, k) => {
     const g = new THREE.Group();
     const cyl = new THREE.Mesh(new THREE.CylinderGeometry(LR * (k === 0 ? 1.06 : 1), LR, PL, 40, 1), [M.bark, M.rings, M.rings]); cyl.rotation.z = Math.PI / 2; cyl.castShadow = cyl.receiveShadow = true; g.add(cyl);
-    if (k === 0) { // branch + leaves
+    if (k === 0) {
       const br = new THREE.Mesh(new THREE.CylinderGeometry(.05, .11, 1.6, 10), M.bark); br.position.set(.1, .9, -.1); br.rotation.set(.2, 0, .45); br.castShadow = true; g.add(br);
       const br2 = new THREE.Mesh(new THREE.CylinderGeometry(.03, .07, 1.1, 8), M.bark); br2.position.set(.45, .75, .15); br2.rotation.set(-.3, 0, -.5); g.add(br2);
       for (let i = 0; i < 48; i++) { const l = new THREE.Mesh(new THREE.IcosahedronGeometry(R(.1, .2), 1), rnd() < .5 ? M.leaf : M.leaf2); l.position.set(R(-.6, .9), R(1.15, 1.95), R(-.55, .55)); l.castShadow = true; g.add(l); }
     }
     g.position.set(x, LR, 0); g.userData.home = new THREE.Vector3(x, LR, 0); scene.add(g); return g;
   });
-
-  // standing tree pivot + canopy (fallen-frame coords, pivot at x=3)
   const treeG = new THREE.Group(); treeG.position.set(3, 0, 0); scene.add(treeG);
   const canopy = new THREE.Group(); treeG.add(canopy);
   for (let i = 0; i < 70; i++) { const l = new THREE.Mesh(new THREE.IcosahedronGeometry(R(.18, .42), 1), rnd() < .5 ? M.leaf : M.leaf2); l.position.set(R(-6.9, -5.2), R(.3, 2.1), R(-1, 1)); l.castShadow = true; l.userData.home = l.position.clone(); canopy.add(l); }
   for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.03, .08, R(1.2, 1.8), 8), M.bark); b.position.set(-5.9 + R(-.4, .4), .9, R(-.4, .4)); b.rotation.set(R(-.6, .6), 0, R(.6, 1.2)); b.castShadow = true; canopy.add(b); }
   const boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 4.4, 6), toneMapped: false });
   const glowMat = new THREE.MeshBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false });
-  let bolt = null;
   function makeBolt(top) {
-    const g = new THREE.Group(); const mk = (a, b, n, r) => { const path = new THREE.CurvePath(); let prev = a.clone(); for (let i = 1; i <= n; i++) { const t = i / n; const pnt = a.clone().lerp(b, t); if (i < n) pnt.add(new THREE.Vector3(R(-.6, .6), R(-.2, .2), R(-.4, .4))); path.add(new THREE.LineCurve3(prev, pnt)); prev = pnt; } g.add(new THREE.Mesh(new THREE.TubeGeometry(path, n * 6, r, 6), boltMat), new THREE.Mesh(new THREE.TubeGeometry(path, n * 6, r * 5, 6), glowMat)); return path; };
+    const g = new THREE.Group(); const mk = (a, b, n, r) => { const path = new THREE.CurvePath(); let prev = a.clone(); for (let i = 1; i <= n; i++) { const pnt = a.clone().lerp(b, i / n); if (i < n) pnt.add(new THREE.Vector3(R(-.6, .6), R(-.2, .2), R(-.4, .4))); path.add(new THREE.LineCurve3(prev, pnt)); prev = pnt; } g.add(new THREE.Mesh(new THREE.TubeGeometry(path, n * 6, r, 6), boltMat), new THREE.Mesh(new THREE.TubeGeometry(path, n * 6, r * 5, 6), glowMat)); };
     const start = new THREE.Vector3(top.x + R(-2, 2), 22, top.z - 3); mk(start, top, 14, .05);
     for (let f = 0; f < 3; f++) { const a = start.clone().lerp(top, R(.3, .7)); mk(a, a.clone().add(new THREE.Vector3(R(-3, 3), R(-4, -2), R(-1, 1))), 5, .025); }
     return g;
   }
-
-  // debris
   const debris = [];
   for (let i = 0; i < 46; i++) {
     const twig = rnd() < .4; const m = twig ? new THREE.Mesh(new THREE.CylinderGeometry(.012, .02, R(.3, .7), 5), M.bark) : new THREE.Mesh(new THREE.SphereGeometry(R(.05, .09), 6, 4), rnd() < .5 ? M.leaf : M.dry);
     if (twig) m.rotation.set(Math.PI / 2, 0, R(0, 6)); else m.scale.y = .25;
-    m.position.set(R(-7, 7), .03, R(-.6, 3.6)); m.castShadow = true; m.userData.home = m.position.clone(); m.userData.rot = m.rotation.clone(); scene.add(m); debris.push(m);
+    m.position.set(R(-7, 7), .03, R(-.6, 3.6)); m.castShadow = true; m.userData.home = m.position.clone(); m.userData.rot = m.rotation.clone(); m.userData.sc = m.scale.clone(); scene.add(m); debris.push(m);
   }
-
-  // rain
   const RN = 1600, rainGeo = new THREE.BufferGeometry(), rp = new Float32Array(RN * 6);
   for (let i = 0; i < RN; i++) { const x = R(-12, 12), y = R(0, 9), z = R(-6, 7); rp.set([x, y, z, x - .03, y - .32, z], i * 6); }
   rainGeo.setAttribute('position', new THREE.BufferAttribute(rp, 3));
-  const rainMat = new THREE.LineBasicMaterial({ color: 0xaebfd0, transparent: true, opacity: .32 });
   const rain = new THREE.LineSegments(rainGeo, rainMat); rain.frustumCulled = false; scene.add(rain);
-  let rainOn = 1;
 
-  // chainsaw + particles
   const saw = chainsaw(); saw.visible = false; saw.rotation.y = .35; scene.add(saw);
   const chips = particles(scene, 320, new THREE.BoxGeometry(.035, .012, .025), new THREE.MeshStandardMaterial({ roughness: .9 }));
-  const mist = particles(scene, 80, new THREE.IcosahedronGeometry(.06, 0), new THREE.MeshStandardMaterial({ color: 0xe9d2a6, roughness: 1, transparent: true, opacity: .4 }));
+  const mist = particles(scene, 90, new THREE.IcosahedronGeometry(.06, 0), new THREE.MeshStandardMaterial({ color: 0xe9d2a6, roughness: 1, transparent: true, opacity: .4 }));
 
-  // truck + trailer rig
   const rig = new THREE.Group(); const P = pickup(); const TR = trailer(3.6, 1.9);
-  P.g.position.x = 0; TR.g.position.x = -2.55 - 1.2 - 1.8; rig.add(P.g, TR.g); rig.position.set(-26, 0, -2.7); rig.visible = false; scene.add(rig);
+  TR.g.position.x = -2.55 - 1.2 - 1.8; rig.add(P.g, TR.g); rig.position.set(-26, 0, -2.7); rig.visible = false; scene.add(rig);
   const allWheels = [...P.wheels, ...TR.wheels];
-  const spinWheels = (dx) => allWheels.forEach((w) => { w.children[0] && (w.rotation.z -= dx / .4 * (w.rotation.y ? -1 : 1)); });
+  const spinWheels = (dx) => allWheels.forEach((w) => (w.rotation.z -= dx / .4 * (w.rotation.y ? -1 : 1)));
+  const lightsOn = (v) => { P.spot.intensity = v ? 40 : 0; P.beams.forEach((b) => (b.visible = v)); };
 
-  // rake
-  const rake = new THREE.Group();
-  { const h = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 2.0, 10), M.handle); h.position.set(-.45, 1.0, 0); h.rotation.z = .5; h.castShadow = true; rake.add(h);
-    const cb = new THREE.Mesh(new THREE.TorusGeometry(.38, .012, 6, 24, Math.PI * .7), M.bar); cb.rotation.set(Math.PI / 2, 0, Math.PI * 1.15); cb.position.set(.05, .1, 0); rake.add(cb);
-    for (let i = 0; i < 13; i++) { const a = -.9 + i * .15; const t = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .55, 4), M.bar); t.position.set(.05 + Math.sin(a) * .25 + .1, .08, Math.cos(a) * .0 + (i - 6) * .055); t.rotation.z = 1.3; rake.add(t); } }
-  rake.position.set(-14, 0, 1.6); rake.visible = false; scene.add(rake);
+  const makeRake = () => { const r = new THREE.Group(); r.rotation.order = 'YXZ'; const h = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, 1.7, 10), M.handle); h.rotation.x = Math.PI / 2; h.position.set(0, 0, .85); h.castShadow = true; r.add(h); const head = new THREE.Group(); head.position.z = 1.72; r.add(head); const cb = new THREE.Mesh(new THREE.BoxGeometry(.5, .02, .02), M.bar); head.add(cb); for (let i = 0; i < 11; i++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(.005, .005, .32, 4), M.bar); const a = -.5 + i * .1; t.position.set(Math.sin(a) * .3, 0, .14); t.rotation.set(Math.PI / 2, 0, -a * .9); head.add(t); } return r; };
+  const rakeA = makeRake(), rakeB = makeRake(); [rakeA, rakeB].forEach((r) => { r.visible = false; scene.add(r); });
 
-  // sparkles
-  const spkMat = new THREE.SpriteMaterial({ map: TX.soft, color: 0xffe1a0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 });
+  const isaac = person({ shirt: 0x5d6168, pants: 0x34425a, hat: 'cap' });
+  const chay = person({ shirt: 0x2a2d33, pants: 0x4a4a42, hat: 'beanie' });
+  const crew = [isaac, chay]; crew.forEach((q) => { q.g.visible = false; scene.add(q.g); });
+
+  const spkMat = new THREE.SpriteMaterial({ map: TX.soft, color: 0xffe9b8, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 });
   const spk = []; for (let i = 0; i < 26; i++) { const s = new THREE.Sprite(spkMat.clone()); s.position.set(R(-6, 6), R(.3, 2.2), R(-1, 3)); s.scale.setScalar(.25); scene.add(s); spk.push(s); }
 
-  // camera rig
-  const cam = { pos: new THREE.Vector3(0, 1.9, 6.6), look: new THREE.Vector3(0, .55, -.2) }, camCur = { pos: cam.pos.clone(), look: cam.look.clone() };
-  const fit = () => { const a = camera.aspect; const k = a < 1.4 ? 1.35 : 1; return k; };
+  const HOME = { pos: new THREE.Vector3(0, 1.9, 6.6), look: new THREE.Vector3(0, .55, -.4) };
+  const cam = { pos: HOME.pos.clone(), look: HOME.look.clone() }, camCur = { pos: cam.pos.clone(), look: cam.look.clone() };
+  const camTo = (p, l) => { cam.pos.set(...p); cam.look.set(...l); };
+  const camHome = () => { cam.pos.copy(HOME.pos); cam.look.copy(HOME.look); };
   let shake = 0;
-  camera.position.copy(cam.pos);
 
-  // ---- UI wiring
-  const yt = $('yt'), ys = $('ys'), haulB = {}, rakeB = {}, resetB = {}, tiles = [...$('three').children];
+  const yt = $('yt'), ys = $('ys'), tiles = [...$('three').children];
   const layer = el.querySelector('.hs-layer');
-  const cutX = [-1.5, 0, 1.5]; const cutDone = [0, 0, 0]; let cuts = 0, busy = 0;
-  const hs = [];
-  const v3 = new THREE.Vector3();
-  function placeHotspots() { hs.forEach((b, i) => { if (cutDone[i]) { b.hidden = true; return; } const off = pieces[i].position.x - xs[i]; v3.set(cutX[i] + off * 0 + spreadOff(i), LR * 2 + .28, 0).project(camera); b.hidden = busy; b.style.transform = `translate(${(v3.x * .5 + .5) * el.clientWidth}px,${(-v3.y * .5 + .5) * el.clientHeight}px)`; }); }
-  const spreadOff = (i) => { let o = 0; for (let c = 0; c < 3; c++) if (cutDone[c] && i > c) o += .14; return o; };
+  const sub = document.createElement('div'); sub.className = 'ov-sub'; layer.appendChild(sub);
+  const call = document.createElement('div'); call.className = 'ov-call'; call.innerHTML = '<span class="av"><img src="img/mark-l.webp" alt=""></span><span class="tx"><b>4 State Home Improvement</b><span class="st">calling…</span></span><span class="ph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z" fill="#fff"/></svg></span>'; layer.appendChild(call);
+  const callSt = call.querySelector('.st');
+  const fade = document.createElement('div'); fade.className = 'ov-fade'; fade.innerHTML = '<span>Next morning</span>'; layer.appendChild(fade);
+  const say = (t, s) => { yt.textContent = t; if (s) ys.textContent = s; };
+  const caption = async (t, d) => { sub.textContent = t; sub.classList.add('on'); await tw.wait(d); sub.classList.remove('on'); await tw.wait(.3); };
 
-  async function cut(i) {
-    if (busy || cutDone[i]) return; busy = 1; cutDone[i] = 1;
-    const x = cutX[i] + spreadOff(i);
-    cam.pos.set(x + .9, 1.55, 3.4); cam.look.set(x, .55, 0);
-    saw.visible = true; saw.position.set(x, 3.4, .02);
-    await tw.add(.55, (e) => (saw.position.y = 3.4 - (3.4 - 1.42) * e), ease.out);
-    let emitT = 0;
-    await tw.add(.85, (e, k) => {
-      saw.position.y = 1.42 - .82 * e; saw.position.x = x + Math.sin(k * 120) * .006; shake = .035;
-      emitT += 1; if (emitT % 1 === 0) { const tip = new THREE.Vector3(x, Math.max(.05, saw.position.y - .44 + .4), .2); for (let n = 0; n < 5; n++) chips.emit(tip, new THREE.Vector3(R(-.6, .6), R(1.2, 3.2), R(1.2, 3)), .6, [0xd9b47c, 0xc79a5c, 0xeed2a0, 0xa87a44][(rnd() * 4) | 0], 1, 1.8); if (rnd() < .5) mist.emit(tip, new THREE.Vector3(0, .6, .8), .5, 0xe9d2a6, 1.4, 1.2); }
-      M.chain.map.offset.y -= .08;
-    }, (t) => t);
-    shake = 0;
-    cuts++; pieces.forEach((p, k) => { if (k > i) { const from = p.position.x; tw.add(.5, (e) => (p.position.x = from + .14 * e), ease.back); } });
-    tw.add(.2, (e) => { pieces[i].rotation.z = .015 * Math.sin(e * Math.PI); pieces[i + 1].rotation.z = -.015 * Math.sin(e * Math.PI); }, (t) => t);
-    await tw.add(.5, (e) => (saw.position.y = .6 + 3 * e), ease.in);
-    saw.visible = false;
-    cam.pos.set(0, 1.9, 6.6); cam.look.set(0, .55, -.2);
-    ys.textContent = `${cuts} of 3 cuts`; busy = 0;
-    if (cuts === 3) { yt.textContent = 'Cut to size. Truck’s on the way.'; ys.textContent = 'Cut'; haulB.hidden = false; tiles[0].classList.add('on'); }
-  }
-
-  async function intro() {
-    busy = 1; haulB.hidden = rakeB.hidden = resetB.hidden = true;
-    pieces.forEach((p) => treeG.attach(p)); treeG.rotation.set(0, 0, -Math.PI / 2);
-    canopy.visible = true; canopy.children.forEach((l) => { if (l.userData.home) l.position.copy(l.userData.home); l.scale.setScalar(1); l.visible = true; });
-    yt.textContent = 'Storm rolling in.'; ys.textContent = 'Watch this';
-    cam.pos.set(.2, 3.8, 15); cam.look.set(2.2, 3.9, 0); camCur.pos.copy(cam.pos); camCur.look.copy(cam.look);
-    await tw.wait(RM ? .2 : 1.4);
+  // ---------- story beats ----------
+  async function strike() {
+    pieces.forEach((p) => treeG.attach(p)); treeG.rotation.set(0, 0, -Math.PI / 2); canopy.visible = true;
+    canopy.children.forEach((l) => { if (l.userData.home) l.position.copy(l.userData.home); l.scale.setScalar(1); l.visible = true; });
+    say('Storm rolling in.', 'Tuesday night');
+    camTo([.2, 3.8, 15], [2.2, 3.9, 0]); camCur.pos.copy(cam.pos); camCur.look.copy(cam.look);
+    await tw.wait(1.4);
     if (!RM) {
-      const top = new THREE.Vector3(3 + LR, 6.2, 0);
-      bolt = makeBolt(top); scene.add(bolt);
+      const top = new THREE.Vector3(3 + LR, 6.2, 0); const bolt = makeBolt(top); scene.add(bolt);
       await tw.add(.7, (e, k) => { const on = k < .12 || (k > .22 && k < .36) || (k > .5 && k < .58); bolt.visible = on; flash.position.set(top.x, top.y + 4, 2); flash.intensity = on ? 2600 : 0; renderer.toneMappingExposure = .9 + (on ? .9 : 0); shake = on ? .09 : .02; if (on) for (let n = 0; n < 6; n++) chips.emit(top, new THREE.Vector3(R(-2, 2), R(1, 4), R(-1, 3)), 1, 0xffe9a8, .8, .7); }, (t) => t);
-      scene.remove(bolt); bolt.traverse((o) => o.geometry && o.geometry.dispose()); bolt = null; flash.intensity = 0; renderer.toneMappingExposure = .9; shake = 0;
-      yt.textContent = 'Timber.';
-      cam.look.set(.5, 1.6, 0); cam.pos.set(.6, 2.6, 10.5);
+      scene.remove(bolt); bolt.traverse((o) => o.geometry && o.geometry.dispose()); flash.intensity = 0; renderer.toneMappingExposure = PR.night.ex; shake = 0;
+      say('Timber.');
+      camTo([.6, 2.6, 10.5], [.5, 1.6, 0]);
       await tw.add(.5, (e) => (treeG.rotation.z = -Math.PI / 2 + .07 * e), ease.out);
       await tw.add(1.25, (e) => (treeG.rotation.z = -Math.PI / 2 + .07 + (Math.PI / 2 - .07) * e), ease.in);
       shake = .16;
       for (let x = -2.8; x <= 3; x += .3) for (let n = 0; n < 2; n++) mist.emit(new THREE.Vector3(x, .1, R(-.4, .5)), new THREE.Vector3(0, 1.4, .6), 1.3, 0x6b6150, 2.2, 1.1);
-      canopy.children.forEach((l) => { if (!l.userData.home) return; const f = l.position.clone(); const v = new THREE.Vector3(R(-2, 1), R(.5, 2.5), R(-1.5, 1.5)); tw.add(R(.6, 1.1), (e) => { l.position.set(f.x + v.x * e, Math.max(.05, f.y + v.y * e - 3 * e * e), f.z + v.z * e); l.scale.setScalar(1 - e); }, ease.out).then(() => (l.visible = false)); });
-      canopy.children.forEach((b) => { if (!b.userData.home) tw.add(.6, (e) => b.scale.setScalar(1 - e), ease.in).then(() => (b.visible = false)); });
+      canopy.children.forEach((l) => { if (!l.userData.home) { tw.add(.6, (e) => l.scale.setScalar(1 - e), ease.in).then(() => (l.visible = false)); return; } const f = l.position.clone(); const v = new THREE.Vector3(R(-2, 1), R(.5, 2.5), R(-1.5, 1.5)); tw.add(R(.6, 1.1), (e) => { l.position.set(f.x + v.x * e, Math.max(.05, f.y + v.y * e - 3 * e * e), f.z + v.z * e); l.scale.setScalar(1 - e); }, ease.out).then(() => (l.visible = false)); });
       await tw.add(.35, (e) => (treeG.rotation.z = -.035 * Math.sin(e * Math.PI)), (t) => t);
       shake = 0;
     }
     treeG.rotation.set(0, 0, 0); canopy.visible = false; pieces.forEach((p) => { scene.attach(p); p.position.copy(p.userData.home); p.rotation.set(0, 0, 0); });
-    cam.pos.set(0, 1.9, 6.6); cam.look.set(0, .55, -.2);
-    yt.textContent = 'Cutting it up.'; ys.textContent = '0 of 3 cuts'; busy = 0;
   }
-  const sub = document.createElement('div'); sub.className = 'ov-sub'; layer.appendChild(sub);
-  const call = document.createElement('div'); call.className = 'ov-call'; call.innerHTML = '<span class="av"><img src="img/mark-l.webp" alt=""></span><span class="tx"><b>4 State Home Improvement</b><span class="st">calling…</span></span><span class="ph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z" fill="#fff"/></svg></span>'; layer.appendChild(call);
-  const callSt = call.querySelector('.st');
   async function homeowner() {
-    yt.textContent = 'Tree’s down. Homeowner’s not thrilled.'; ys.textContent = 'Uh oh';
-    cam.pos.set(-.6, 1.7, 5.4); cam.look.set(-.4, .5, 0);
-    sub.textContent = '“You have GOT to be kidding me.”'; sub.classList.add('on');
-    await tw.wait(2.1); sub.classList.remove('on'); await tw.wait(.3);
-    sub.textContent = '“Who do I even call for this?”'; sub.classList.add('on');
-    await tw.wait(1.8); sub.classList.remove('on');
-    yt.textContent = 'One call to 4 State.'; ys.textContent = 'Calling';
+    say('Tree’s down. Homeowner’s not thrilled.', 'Uh oh');
+    camTo([-.6, 1.7, 5.4], [-.4, .5, 0]);
+    await caption('“You have GOT to be kidding me.”', 2.1);
+    await caption('“Who do I even call for this?”', 1.8);
+    say('One call to 4 State.', 'Calling');
     callSt.textContent = 'calling…'; call.classList.remove('ok'); call.classList.add('on');
     await tw.wait(2.0); callSt.textContent = 'On our way. See you in the morning.'; call.classList.add('ok'); ys.textContent = 'Booked';
-    await tw.wait(2.0); call.classList.remove('on');
-    cam.pos.set(0, 1.9, 6.6); cam.look.set(0, .55, -.2);
-    await tw.wait(.6);
+    await tw.wait(2.2); call.classList.remove('on'); await tw.wait(.4);
+  }
+  async function nextMorning() {
+    fade.classList.add('on'); await tw.wait(.8);
+    setLight(PR.morning, PR.morning, 0); phase = 'morning'; scene.environment = ENV.morning; trees.material = treeDay;
+    camHome(); camCur.pos.copy(cam.pos); camCur.look.copy(cam.look);
+    say('Next morning.', 'Wednesday');
+    await tw.wait(1.6); fade.classList.remove('on'); await tw.wait(.6);
+    // truck rolls in, crew hops out
+    say('The crew shows up.', 'On site');
+    rig.visible = true; rig.position.x = -26; lightsOn(false); camTo([2.2, 2.3, 7.6], [2.2, .9, -2]);
+    let lx = rig.position.x; const park = 5.55;
+    await tw.add(2.4, (e) => { rig.position.x = -26 + (park + 26) * e; spinWheels(rig.position.x - lx); lx = rig.position.x; }, ease.out);
+    isaac.g.position.set(park + .3, 0, -1.6); chay.g.position.set(park - 1.0, 0, -1.6); crew.forEach((q) => { q.g.visible = true; q.mode = 'idle'; });
+    await Promise.all([walkTo(tw, isaac, -4.3, .9, 1.8, faceTo({ g: { position: new THREE.Vector3(-4.3, 0, .9) } }, 0, 0)), walkTo(tw, chay, 2.0, -.85, 1.8)]);
+    camHome();
+  }
+  const cutX = [-1.5, 0, 1.5], cutDone = [0, 0, 0];
+  const spreadOff = (i) => { let o = 0; for (let c = 0; c < 3; c++) if (cutDone[c] && i > c) o += .14; return o; };
+  async function cut(i) {
+    const x = cutX[i] + spreadOff(i);
+    await walkTo(tw, chay, x + .55, -.62, 1.8); await turnTo(tw, chay, faceTo(chay, x, .02), .25);
+    say('Cutting it up.', `Cut ${cutDone.filter(Boolean).length + 1} of 3`);
+    cam.pos.set(x + .9, 1.55, 3.4); cam.look.set(x, .55, 0);
+    saw.visible = true; saw.position.set(x, 1.9, .02); chay.mode = 'saw'; chay.depth = 0;
+    await tw.add(.35, (e) => (saw.position.y = 1.9 - (1.9 - 1.42) * e), ease.out);
+    await tw.add(.85, (e, k) => {
+      saw.position.y = 1.42 - .82 * e; saw.position.x = x + Math.sin(k * 120) * .006; shake = .035; chay.depth = e;
+      const tip = new THREE.Vector3(x, Math.max(.05, saw.position.y - .04), .2); for (let n = 0; n < 5; n++) chips.emit(tip, new THREE.Vector3(R(-.6, .6), R(1.2, 3.2), R(1.2, 3)), .6, [0xd9b47c, 0xc79a5c, 0xeed2a0, 0xa87a44][(rnd() * 4) | 0], 1, 1.8); if (rnd() < .5) mist.emit(tip, new THREE.Vector3(0, .6, .8), .5, 0xe9d2a6, 1.4, 1.2);
+      M.chain.map.offset.y -= .08;
+    }, (t) => t);
+    shake = 0; cutDone[i] = 1;
+    pieces.forEach((p, k) => { if (k > i) { const from = p.position.x; tw.add(.5, (e) => (p.position.x = from + .14 * e), ease.back); } });
+    await tw.add(.4, (e) => { saw.position.y = .6 + 1.4 * e; chay.depth = 1 - e; }, ease.in);
+    saw.visible = false; chay.mode = 'idle'; camHome();
+  }
+  async function load() {
+    say('Loading up.', 'Hauling');
+    const trailerX = rig.position.x + TR.g.position.x, slots = [[-.8, -.42], [.8, -.42], [-.8, .42], [.8, .42]];
+    camTo([1.2, 2.5, 7.2], [.6, .9, -1.4]);
+    for (const [n, k] of [0, 1, 3, 2].entries()) {
+      const p = pieces[k], from = p.position.clone();
+      await Promise.all([walkTo(tw, isaac, from.x - .6, -.6, 2.2), walkTo(tw, chay, from.x + .6, -.6, 2.2)]);
+      await Promise.all([turnTo(tw, isaac, 0, .2), turnTo(tw, chay, 0, .2)]);
+      crew.forEach((q) => { q.mode = 'lift'; q.depth = 0; }); await tw.add(.3, (e) => crew.forEach((q) => (q.depth = e)));
+      await tw.add(.3, (e) => { crew.forEach((q) => (q.depth = 1 - e)); p.position.y = from.y + .5 * e; });
+      await Promise.all([turnTo(tw, isaac, Math.PI, .3), turnTo(tw, chay, Math.PI, .3)]);
+      crew.forEach((q) => throwAnim(tw, q, .9)); await tw.wait(.42);
+      const st = p.position.clone(), to = new THREE.Vector3(trailerX + slots[n][0], TR.bedY + LR, rig.position.z + slots[n][1]);
+      await tw.add(.6, (e, kk) => { p.position.lerpVectors(st, to, e); p.position.y += Math.sin(kk * Math.PI) * 1.3; p.rotation.x = e * Math.PI; }, ease.inOut);
+      p.rotation.set(0, k % 2 ? .06 : -.06, 0); shake = .05; setTimeout(() => (shake = 0), 140);
+      for (let q = 0; q < 12; q++) mist.emit(to, new THREE.Vector3(0, .8, 0), 1.2, 0x8a7d68, 1.6, .9);
+      tw.add(.35, (e) => (rig.position.y = -.05 * Math.sin(e * Math.PI) * (1 - e)), (t) => t);
+      await tw.wait(.2);
+    }
+    pieces.forEach((p) => rig.attach(p));
+    ys.textContent = 'Loaded'; tiles[1].classList.add('on');
+  }
+  async function rakeIt() {
+    say('Now the cleanup.', 'Raking');
+    await Promise.all([walkTo(tw, isaac, -9, 1.5, 3), walkTo(tw, chay, -9.6, 2.6, 3)]);
+    rakeA.visible = rakeB.visible = true; isaac.mode = chay.mode = 'rake';
+    camTo([0, 2.2, 8.4], [0, .4, .9]);
+    await tw.add(4.2, (e, k) => {
+      const xa = -9 + 18.5 * e;
+      isaac.g.position.set(xa, 0, 1.5); chay.g.position.set(xa - .8, 0, 2.6); isaac.g.rotation.y = chay.g.rotation.y = Math.PI / 2; isaac.ph = chay.ph = k * 60;
+      [[rakeA, isaac], [rakeB, chay]].forEach(([r, q]) => { r.position.set(q.g.position.x + .25, 1.05 + Math.sin(q.ph * 2) * .03, q.g.position.z); r.rotation.set(.66, Math.PI / 2, 0); r.position.x += Math.sin(q.ph * 2) * .1; });
+      clipPlane.constant = xa + 1.65; cam.look.x = xa * .3;
+      debris.forEach((d) => { if (!d.userData.gone && d.position.x < xa + 1.65) { d.userData.gone = 1; const f = d.position.clone(); tw.add(.8, (q) => { d.position.set(f.x + q * 2.5, f.y + Math.sin(q * Math.PI) * .6, f.z - q * .5); d.scale.multiplyScalar(.96); }, ease.out).then(() => (d.visible = false)); } });
+    }, (t) => t);
+    rakeA.visible = rakeB.visible = false; crew.forEach((q) => (q.mode = 'idle'));
+  }
+  async function leave() {
+    say('Hauled off.', 'Done');
+    await Promise.all([walkTo(tw, isaac, rig.position.x + .3, -1.6, 3.2), walkTo(tw, chay, rig.position.x - .2, -1.6, 3.2)]);
+    crew.forEach((q) => (q.g.visible = false));
+    camTo([3.5, 2.2, 7.5], [7, .9, -2.4]);
+    let lx = rig.position.x; const x0 = rig.position.x;
+    await tw.add(2.2, (e) => { rig.position.x = x0 + 24 * e; spinWheels(rig.position.x - lx); lx = rig.position.x; }, ease.in);
+    rig.visible = false;
+  }
+  async function finale() {
+    say('Like it never happened.', 'Done'); ys.classList.add('ok'); tiles[2].classList.add('on');
+    camTo([0, 2.6, 9.6], [0, 1.0, -1]);
+    await Promise.all([shift('morning', 'sunny', 2.4), tw.add(2.4, (e) => spk.forEach((s, i) => (s.material.opacity = Math.max(0, Math.sin((e * 3 + i * .3) * Math.PI)) * .9 * e)))]);
+    await tw.wait(3.6);
+  }
+  function reset() {
+    ys.classList.remove('ok'); tiles.forEach((t) => t.classList.remove('on')); cutDone.fill(0);
+    pieces.forEach((p) => { scene.attach(p); p.position.copy(p.userData.home); p.rotation.set(0, 0, 0); });
+    debris.forEach((d) => { d.position.copy(d.userData.home); d.rotation.copy(d.userData.rot); d.scale.copy(d.userData.sc); d.visible = true; d.userData.gone = 0; });
+    clipPlane.constant = -30; rig.position.set(-26, 0, -2.7); rig.visible = false; lightsOn(true); crew.forEach((q) => { q.g.visible = false; q.mode = 'idle'; });
+    spk.forEach((s) => (s.material.opacity = 0)); trees.material = treeNight;
+    setLight(PR.night, PR.night, 0); phase = 'night'; scene.environment = ENV.night;
   }
   async function play() {
     for (;;) {
-      await intro(); await tw.wait(.3); await homeowner();
-      for (const i of [1, 0, 2]) { await cut(i); await tw.wait(.2); }
-      await tw.wait(.3); await haul(); await tw.wait(.3); await rakeRun(); await tw.wait(3.8); resetAll();
+      await strike(); await tw.wait(.3); await homeowner(); await nextMorning();
+      for (const i of [1, 0, 2]) await cut(i);
+      tiles[0].classList.add('on'); say('Cut to size.', 'Cut');
+      await walkTo(tw, chay, 2.2, -.9, 2); await load(); await rakeIt(); await leave(); await finale(); reset();
     }
   }
-  let started = 0; new IntersectionObserver((es) => { if (es[0].isIntersecting && !started) { started = 1; setTimeout(play, 300); } }, { threshold: .4 }).observe(el);
-
-  async function haul() {
-    haulB.hidden = true; busy = 1; yt.textContent = 'Truck is here.';
-    rig.visible = true; rig.position.x = -26; cam.pos.set(2.2, 2.3, 7.6); cam.look.set(2.2, .9, -2);
-    const park = 5.55;
-    let lastX = rig.position.x;
-    await tw.add(2.4, (e) => { rig.position.x = -26 + (park + 26) * e; spinWheels(rig.position.x - lastX); lastX = rig.position.x; }, ease.out);
-    yt.textContent = 'Loading up.';
-    const trailerX = park + TR.g.position.x;
-    const slots = [[-.8, -.42], [.8, -.42], [-.8, .42], [.8, .42]];
-    for (const [n, k] of [0, 1, 3, 2].entries()) {
-      const p = pieces[k], from = p.position.clone(), fr = p.rotation.clone();
-      const to = new THREE.Vector3(trailerX + slots[n][0], TR.bedY + LR, rig.position.z + slots[n][1]);
-      cam.look.set((from.x + to.x) / 2, .9, -1.4); cam.pos.set((from.x + to.x) / 2 + .6, 2.4, 6.8);
-      await tw.add(.75, (e, kk) => { p.position.lerpVectors(from, to, e); p.position.y += Math.sin(kk * Math.PI) * 2.0; p.rotation.x = fr.x + e * Math.PI * 2; p.rotation.y = fr.y + e * (k % 2 ? .1 : -.1); }, ease.inOut);
-      p.rotation.set(0, k % 2 ? .06 : -.06, 0);
-      shake = .06; setTimeout(() => (shake = 0), 160);
-      for (let q = 0; q < 14; q++) mist.emit(to, new THREE.Vector3(0, .8, 0), 1.2, 0x8a7d68, 1.6, .9);
-      tw.add(.35, (e) => (rig.position.y = -.05 * Math.sin(e * Math.PI) * (1 - e)), (t) => t);
-    }
-    pieces.forEach((p) => rig.attach(p));
-    await tw.wait(.35);
-    yt.textContent = 'Hauled off.'; cam.pos.set(3.5, 2.2, 7.5); cam.look.set(7, .9, -2.4);
-    lastX = rig.position.x;
-    await tw.add(2.0, (e) => { rig.position.x = park + 24 * e; spinWheels(rig.position.x - lastX); lastX = rig.position.x; if (rnd() < .4) mist.emit(new THREE.Vector3(rig.position.x + TR.g.position.x, .1, rig.position.z + 1), new THREE.Vector3(-1, .5, .5), .6, 0x6b6355, 2, 1); }, ease.in);
-    rig.visible = false; cam.pos.set(0, 1.9, 6.6); cam.look.set(0, .55, -.2);
-    ys.textContent = 'Hauled'; tiles[1].classList.add('on'); yt.textContent = 'Hauled off. Now the cleanup.'; rakeB.hidden = false; busy = 0;
-  }
-
-  async function rakeRun() {
-    rakeB.hidden = true; busy = 1; yt.textContent = 'Raking it out.'; rake.visible = true;
-    cam.pos.set(0, 2.2, 8.4); cam.look.set(0, .4, .6);
-    await tw.add(3.0, (e, k) => {
-      rake.position.x = -12 + 24 * e; rake.rotation.z = Math.sin(k * 60) * .06; clipPlane.constant = rake.position.x + .2; cam.look.x = rake.position.x * .3;
-      debris.forEach((d) => { if (!d.userData.gone && d.position.x < rake.position.x + .4) { d.userData.gone = 1; const f = d.position.clone(); tw.add(.8, (q) => { d.position.set(f.x + q * 3, f.y + Math.sin(q * Math.PI) * .8, f.z - q * .6); d.rotation.x += .2; d.scale.multiplyScalar(.97); }, ease.out).then(() => (d.visible = false)); } });
-      rainMat.opacity = .32 * (1 - e); cloudMat.opacity = .85 - .55 * e; keyS.intensity = 140 - 70 * e;
-    }, (t) => t);
-    rainOn = 0; rake.visible = false;
-    yt.textContent = 'Like it never happened.'; ys.textContent = 'Done'; ys.classList.add('ok'); tiles[2].classList.add('on');
-    // golden hour
-    const c0 = new THREE.Color(0x161c23), c1 = new THREE.Color(0x9a6a48), h0 = new THREE.Color(0x7f8ea3), h1 = new THREE.Color(0xffd2a0), d0 = new THREE.Color(0xb3c4dc), d1 = new THREE.Color(0xffb36b);
-    cam.pos.set(0, 2.6, 9.6); cam.look.set(0, 1.0, -1);
-    await tw.add(2.6, (e) => {
-      skyState.el = -1.2 + 7.2 * e; skyState.turb = 12 - 7 * e; skyState.ray = .8 + 1.4 * e; setSky();
-      scene.fog.color.lerpColors(c0, c1, e); scene.fog.density = .03 - .008 * e;
-      hemi.color.lerpColors(h0, h1, e); hemi.intensity = 1.25 + .15 * e;
-      dir.color.lerpColors(d0, d1, e); dir.intensity = 1.8 + 1.6 * e; dir.position.set(-6 - 6 * e, 8 - 5 * e, 5 - 8 * e);
-      renderer.toneMappingExposure = .9 - .05 * e; keyS.intensity = 70 * (1 - e); puddleMat.opacity = .55 * (1 - e * .7);
-      spk.forEach((s, i) => (s.material.opacity = Math.max(0, Math.sin((e * 3 + i * .3) * Math.PI)) * .9 * e));
-    }, ease.inOut);
-    scene.environment = envFrom(); scene.environmentIntensity = 1;
-    resetB.hidden = false; busy = 0;
-  }
-
-  function resetAll() {
-    resetB.hidden = true; ys.classList.remove('ok'); tiles.forEach((t) => t.classList.remove('on'));
-    cuts = 0; cutDone.fill(0); rainOn = 1; rainMat.opacity = .32; cloudMat.opacity = .85;
-    pieces.forEach((p, k) => { scene.attach(p); p.position.copy(p.userData.home); p.rotation.set(0, 0, 0); });
-    debris.forEach((d) => { d.position.copy(d.userData.home); d.rotation.copy(d.userData.rot); d.scale.set(1, d.geometry.type === 'SphereGeometry' ? .25 : 1, 1); d.visible = true; d.userData.gone = 0; });
-    clipPlane.constant = -30; skyState.el = -1.2; skyState.turb = 12; skyState.ray = .8; setSky();
-    scene.fog.color.set(0x161c23); scene.fog.density = .03; hemi.color.set(0x7f8ea3); hemi.intensity = 1.25; dir.color.set(0xb3c4dc); dir.intensity = 1.8; dir.position.set(-6, 8, 5);
-    renderer.toneMappingExposure = .9; keyS.intensity = 140; puddleMat.opacity = .55; spk.forEach((s) => (s.material.opacity = 0));
-    scene.environment = envStorm; scene.environmentIntensity = .5; rig.position.set(-26, 0, -2.7); rig.visible = false;
-  }
+  let started = location.search.includes('debug3d') ? 1 : 0; new IntersectionObserver((es) => { if (es[0].isIntersecting && !started) { started = 1; setTimeout(play, 300); } }, { threshold: .4 }).observe(el);
 
   let nextFlash = 3;
   S.tick = (dt, t) => {
-    tw.step(dt); chips.step(dt); mist.step(dt);
-    // rain
-    if (rainOn || rainMat.opacity > .01) { const a = rainGeo.attributes.position.array; for (let i = 0; i < RN; i++) { const o = i * 6; a[o + 1] -= 16 * dt; a[o + 4] -= 16 * dt; a[o] -= .6 * dt; a[o + 3] -= .6 * dt; if (a[o + 4] < 0) { const x = R(-12, 12), y = R(8, 10), z = R(-6, 7); a.set([x, y, z, x - .03, y - .32, z], o); } } rainGeo.attributes.position.needsUpdate = true; }
-    // lightning
-    if (rainOn && !RM) { nextFlash -= dt; if (nextFlash < 0) { nextFlash = R(4, 9); tw.add(.6, (e, k) => { const f = k < .1 ? 1 : k < .2 ? .2 : k < .3 ? .8 : 1 - k; flash.intensity = f * 900; renderer.toneMappingExposure = .9 + f * .4; }, (q) => q); } }
+    tw.step(dt); chips.step(dt); mist.step(dt); crew.forEach((q) => q.g.visible && q.pose(t));
+    if (rainMat.opacity > .01) { const a = rainGeo.attributes.position.array; for (let i = 0; i < RN; i++) { const o = i * 6; a[o + 1] -= 16 * dt; a[o + 4] -= 16 * dt; a[o] -= .6 * dt; a[o + 3] -= .6 * dt; if (a[o + 4] < 0) { const x = R(-12, 12), y = R(8, 10), z = R(-6, 7); a.set([x, y, z, x - .03, y - .32, z], o); } } rainGeo.attributes.position.needsUpdate = true; rain.visible = true; } else rain.visible = false;
+    if (phase === 'night' && !RM) { nextFlash -= dt; if (nextFlash < 0) { nextFlash = R(5, 9); tw.add(.6, (e, k) => { if (phase !== 'night') return; const f = k < .1 ? 1 : k < .2 ? .2 : k < .3 ? .8 : 1 - k; flash.intensity = f * 900; renderer.toneMappingExposure = PR.night.ex + f * .4; }, (q) => q); } }
     clouds.position.x = Math.sin(t * .02) * 10;
-    // camera
-    const k = fit();
-    const tp = cam.pos.clone(); tp.z = cam.look.z + (tp.z - cam.look.z) * k; tp.y = cam.look.y + (tp.y - cam.look.y) * (k > 1 ? 1.15 : 1);
+    const kz = camera.aspect < 1.4 ? 1.35 : 1;
+    const tp = cam.pos.clone(); tp.z = cam.look.z + (tp.z - cam.look.z) * kz; tp.y = cam.look.y + (tp.y - cam.look.y) * (kz > 1 ? 1.15 : 1);
     camCur.pos.lerp(tp, 1 - Math.pow(.03, dt)); camCur.look.lerp(cam.look, 1 - Math.pow(.02, dt));
     camera.position.copy(camCur.pos); if (shake) camera.position.add(new THREE.Vector3(R(-shake, shake), R(-shake, shake), 0));
     camera.lookAt(camCur.look);
     spk.forEach((s, i) => { if (s.material.opacity > 0) s.scale.setScalar(.18 + .12 * Math.sin(t * 6 + i)); });
-    placeHotspots();
   };
 }
 
