@@ -224,6 +224,8 @@ function person({ shirt, pants, hat, hatColor = 0xc4913f, skin = 0xc99a73, hair 
     if (m === 'wave') { const w = Math.sin(t * 9); L.sh.rotation.x = -2.9; L.sh.rotation.z = .35 + w * .25; L.el.rotation.x = -.3; Rr.sh.rotation.x = Math.sin(t * 1.6) * .04; head.rotation.y = Math.sin(t * .8) * .25; }
     if (m === 'cheer') { const b = Math.abs(Math.sin(t * 5)); hips.position.y = .95 + b * .08; for (const s of [L, Rr]) { s.sh.rotation.x = -2.8; s.el.rotation.x = -.2; } L.sh.rotation.z = .4; Rr.sh.rotation.z = -.4; }
     if (m === 'look') { head.rotation.y = Math.sin(t * 1.1) * .6; }
+    if (m === 'upset') { for (const s of [L, Rr]) { s.sh.rotation.x = -2.5; s.el.rotation.x = -1.7; } L.sh.rotation.z = .55; Rr.sh.rotation.z = -.55; head.rotation.x = Math.sin(t * 2) * .08 - .1; torso.rotation.x = -.05; }
+    if (m === 'phone') { Rr.sh.rotation.x = -.5; Rr.sh.rotation.z = -.35; Rr.el.rotation.x = -2.5; head.rotation.y = Math.sin(t * .9) * .2; L.sh.rotation.x = Math.sin(t * 1.6) * .05; }
     if (m === 'saw') { p.crouch(p.depth * .8); torso.rotation.x += .2 + p.depth * .2; for (const s of [L, Rr]) { s.sh.rotation.x = -1.0 - p.depth * .25; s.el.rotation.x = -.45 + p.depth * .2; } L.sh.rotation.z = -.2; Rr.sh.rotation.z = .25; }
   };
   p.reset(); return p;
@@ -275,18 +277,21 @@ function junkScene(el) {
     ['boxes', () => { const g = new THREE.Group(); const c = new THREE.MeshStandardMaterial({ map: TX.card, roughness: .9 }); g.add(box(.6, .5, .5, c, .02, 0, .25, 0), box(.42, .36, .4, c, .02, .05, .68, 0)); return g; }, [.6, .86, .5], [.15, -.55]],
     ['mower', () => { const g = new THREE.Group(); const red = new THREE.MeshPhysicalMaterial({ color: 0xc8322a, roughness: .35, clearcoat: .8 }); g.add(box(.85, .22, .55, red, .08, 0, .22, 0)); const eng = new THREE.Mesh(new THREE.CylinderGeometry(.16, .18, .22, 20), M.dark); eng.position.set(0, .42, 0); g.add(eng); for (const x of [-.3, .3]) for (const z of [-.3, .3]) { const w = wheel(.09, .06); w.position.set(x, .09, z); g.add(w); } const h = box(.04, .04, .9, M.dark, 0, .55, .6, 0); h.rotation.z = -.9; g.add(h); g.add(box(.04, .04, .5, M.dark, 0, .9, .95, 0)); return g; }, [1.0, .6, .6], [.5, .5]],
     ['bags', () => { const g = new THREE.Group(); const b = new THREE.MeshPhysicalMaterial({ color: 0x141518, roughness: .25, clearcoat: 1 }); for (const [x, s] of [[-.16, .92], [.2, .8]]) { const geo = new THREE.SphereGeometry(.32, 24, 18); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y * (y > 0 ? 1.05 : .8)); p.setX(i, p.getX(i) * (1 + Math.sin(p.getY(i) * 9) * .05)); } geo.computeVertexNormals(); const m = new THREE.Mesh(geo, b); m.scale.setScalar(s); m.position.set(x, .3 * s, 0); m.castShadow = true; g.add(m); const k = new THREE.Mesh(new THREE.ConeGeometry(.06, .14, 8), b); k.position.set(x, .62 * s, 0); g.add(k); } return g; }, [.55, .6, .6], [1.8, .15]],
-    ['wood', () => { const g = new THREE.Group(); const w = new THREE.MeshStandardMaterial({ map: TX.wood, roughness: .75 }); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) g.add(box(2.0 - i * .06, .06, .15, w, .01, 0, .03 + i * .065, -.09 + j * .18)); return g; }, [2.0, .2, .36], [.55, -.05]],
+    ['wood', () => { const g = new THREE.Group(); const w = new THREE.MeshStandardMaterial({ map: TX.wood, roughness: .75 }); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) g.add(box(1.4 - i * .04, .06, .15, w, .01, 0, .03 + i * .065, -.09 + j * .18)); return g; }, [2.0, .2, .36], [.55, -.05]],
     ['tv', () => { const g = new THREE.Group(); const scr = new THREE.MeshPhysicalMaterial({ color: 0x08090b, roughness: .05, clearcoat: 1, metalness: .3 }); g.add(box(1.0, .6, .06, M.dark, .02, 0, .35, 0)); g.add(box(.94, .54, .01, scr, 0, 0, .35, .035)); g.add(box(.3, .05, .2, M.dark, 0, 0, .025, 0)); return g; }, [1.0, .65, .25], [1.4, .62]],
     ['tire', () => { const g = new THREE.Group(); const t = new THREE.Mesh(new THREE.TorusGeometry(.3, .13, 16, 36), M.rubber); t.rotation.x = Math.PI / 2; t.position.y = .13; t.castShadow = true; g.add(t); const r = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .18, 24), M.chrome); r.position.y = .13; g.add(r); return g; }, [.86, .26, .86], [.95, .45]],
     ['carpet', () => { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, 2.1, 24), new THREE.MeshStandardMaterial({ map: TX.carpet, roughness: .95 })); c.rotation.z = Math.PI / 2; c.position.y = .18; c.castShadow = true; g.add(c); return g; }, [2.1, .36, .36], [-.5, 0]],
   ];
-  const order = [2, 0, 3, 4, 8, 6, 1, 7, 5, 9];
+  // how you'd actually load it: [x, z, height above bed, rotation]
+  const PLACE = { fridge: [1.62, -.56, 0, [0, 0, 0]], couch: [-1.05, .5, 0, [0, Math.PI, 0]], matt: [-1.05, -.83, 0, [Math.PI / 2, 0, 0]], mower: [-1.5, -.33, 0, [0, 0, 0]], boxes: [1.72, .55, 0, [0, 0, 0]], tire: [.92, .48, 0, [0, 0, 0]], wood: [.5, -.36, 0, [0, 0, 0]], bags: [-.62, -.33, 0, [0, 0, 0]], tv: [-1.0, .62, .55, [0, 0, 0]], carpet: [-1.25, -.33, .62, [0, 0, 0]] };
+  const order = [2, 0, 1, 4, 3, 8, 6, 5, 7, 9];
   const heavy = new Set([0, 1, 2, 9]);
-  const objs = items.map(([, f]) => { const o = f(); o.visible = false; o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); cargo.add(o); return o; });
+  const objs = items.map(([name, f]) => { const pv = new THREE.Group(), m = f(); m.rotation.set(...PLACE[name][3]); pv.add(m); pv.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(m), c = bb.getCenter(new THREE.Vector3()); m.position.set(-c.x, -bb.min.y, -c.z); pv.visible = false; pv.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); cargo.add(pv); return pv; });
+  const tgt = (i) => { const pl = PLACE[items[i][0]]; return new THREE.Vector3(pl[0], T.bedY + pl[2], pl[1]); };
   const on = new Set();
   const tw = tweener();
   const dust = particles(scene, 120, new THREE.IcosahedronGeometry(.05, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .55 }));
-  let bounce = 0, bv = 0, turn = 0;
+  let bounce = 0, bv = 0, turn = 0, lineZ = -2.25;
 
   function layout() {
     const tops = [], res = new Map();
@@ -299,12 +304,12 @@ function junkScene(el) {
     return res;
   }
   async function toss(i) {
-    on.add(i); const p = layout().get(i), o = objs[i];
+    on.add(i); const p = tgt(i), o = objs[i];
     const both = heavy.has(i), thrower = turn++ % 2 ? chay : isaac;
     const who = both ? crew : [thrower];
     // walk the thrower(s) to stand behind the slot
     const wx = (q, idx) => (both ? cargo.localToWorld(p.clone()).x + (idx ? -.55 : .55) : cargo.localToWorld(p.clone()).x);
-    await Promise.all(who.map((q, idx) => walkTo(tw, q, Math.max(-2.3, Math.min(1.6, wx(q, idx))), -2.25, 2.4, 0)));
+    await Promise.all(who.map((q, idx) => walkTo(tw, q, Math.max(-2.3, Math.min(1.6, wx(q, idx))), lineZ, 2.4, lineZ < 0 ? 0 : Math.PI)));
     who.forEach((q) => throwAnim(tw, q, .95));
     await tw.wait(.5);
     const hand = new THREE.Vector3(); who.forEach((q) => { const v = new THREE.Vector3(); q.R.hand.getWorldPosition(v); hand.add(v); }); hand.divideScalar(who.length);
@@ -325,18 +330,26 @@ function junkScene(el) {
   }
   async function play() {
     for (;;) {
-      for (const i of order) { await toss(i); await tw.wait(.25); }
+      lineZ = -2.25;
+      for (const [n, i] of order.entries()) {
+        if (n === 5) { // halfway: walk around the back of the trailer to the camera side
+          await Promise.all([walkTo(tw, isaac, -3.3, -1.7, 2.6), walkTo(tw, chay, -3.9, -2.4, 2.6)]);
+          await Promise.all([walkTo(tw, isaac, -3.3, 2.4, 2.6), walkTo(tw, chay, -3.9, 2.4, 2.6)]);
+          lineZ = 2.4;
+        }
+        await toss(i); await tw.wait(.25);
+      }
       await tw.wait(1.6);
       // hop in the truck and haul it off
       tw.add(1.4, (e) => { camX = -.2 + 3.4 * e; camD = 4.5 * e; });
-      await Promise.all([walkTo(tw, isaac, 6.0, -1.45, 2.4), walkTo(tw, chay, 5.3, -1.45, 2.4)]);
+      await Promise.all([walkTo(tw, isaac, 6.0, 1.45, 2.4), walkTo(tw, chay, 5.3, 1.45, 2.4)]);
       crew.forEach((q) => (q.g.visible = false)); await tw.wait(.5);
       let lx = 0; await tw.add(2.8, (e) => { rig.position.x = 34 * e; spin(rig.position.x - lx); lx = rig.position.x; if (rnd() < .35) dust.emit(new THREE.Vector3(rig.position.x - 1, .05, 1.1), new THREE.Vector3(-1.2, .5, 0), .4, 0xcfc8bb, 1.4, .8); }, ease.in);
       on.clear(); objs.forEach((o) => (o.visible = false)); dispatchEvent(new CustomEvent('junkstate', { detail: [] }));
       tw.add(1.6, (e) => { camX = 3.2 - 3.4 * e; camD = 4.5 * (1 - e); });
       rig.position.x = -36; lx = -36; await tw.add(2.6, (e) => { rig.position.x = -36 + 36 * e; spin(rig.position.x - lx); lx = rig.position.x; }, ease.out);
       isaac.g.position.set(6.0, 0, -1.45); chay.g.position.set(5.3, 0, -1.45); crew.forEach((q) => (q.g.visible = true));
-      await Promise.all([walkTo(tw, isaac, .9, -2.25, 2.4, 0), walkTo(tw, chay, -1.5, -2.25, 2.4, 0)]);
+      await Promise.all([walkTo(tw, isaac, .9, -2.25, 2.4, 0), walkTo(tw, chay, -1.5, -2.25, 2.4, 0)]); lineZ = -2.25;
       await tw.wait(.6);
     }
   }
@@ -477,7 +490,7 @@ function stormScene(el) {
   const sub = document.createElement('div'); sub.className = 'ov-sub'; layer.appendChild(sub);
   const call = document.createElement('div'); call.className = 'ov-call'; call.innerHTML = '<span class="av"><img src="img/mark-l.webp" alt=""></span><span class="tx"><b>4 State Home Improvement</b><span class="st">calling…</span></span><span class="ph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z" fill="#fff"/></svg></span>'; layer.appendChild(call);
   const callSt = call.querySelector('.st');
-  const fade = document.createElement('div'); fade.className = 'ov-fade'; fade.innerHTML = '<span>Next morning</span>'; layer.appendChild(fade);
+  const fade = document.createElement('div'); fade.className = 'ov-fade'; fade.innerHTML = '<span>Next morning</span>'; layer.appendChild(fade); const fadeTx = fade.querySelector('span');
   const say = (t, s) => { yt.textContent = t; if (s) ys.textContent = s; };
   const caption = async (t, d) => { sub.textContent = t; sub.classList.add('on'); await tw.wait(d); sub.classList.remove('on'); await tw.wait(.3); };
 
@@ -504,29 +517,33 @@ function stormScene(el) {
     }
     treeG.rotation.set(0, 0, 0); canopy.visible = false; pieces.forEach((p) => { scene.attach(p); p.position.copy(p.userData.home); p.rotation.set(0, 0, 0); });
   }
+  const phone = new THREE.Mesh(new THREE.BoxGeometry(.045, .09, .012), new THREE.MeshStandardMaterial({ color: 0x111214, roughness: .3 }));
+  async function card(text, hold) { fadeTx.textContent = text; fade.classList.add('on'); await tw.wait(.8); await hold(); await tw.wait(1.3); fade.classList.remove('on'); await tw.wait(.6); }
+  async function morning() {
+    await card('Next morning', async () => { setLight(PR.morning, PR.morning, 0); phase = 'morning'; scene.environment = ENV.morning; trees.material = treeDay; camTo([-1.2, 1.9, 7.2], [-1.0, .7, .4]); camCur.pos.copy(cam.pos); camCur.look.copy(cam.look); say('Next morning.', 'Wednesday'); });
+  }
   async function homeowner() {
-    say('Tree’s down. Homeowner’s not thrilled.', 'Uh oh');
-    camTo([-.6, 1.7, 5.4], [-.4, .5, 0]);
+    say('Homeowner walks out to this.', 'Uh oh');
+    ownA.g.position.set(-10, 0, 1.6); ownB.g.position.set(-10.8, 0, 2.4); owners.forEach((q) => { q.g.visible = true; q.mode = 'idle'; });
+    await Promise.all([walkTo(tw, ownA, -2.3, 1.7, 1.6, .1), walkTo(tw, ownB, -3.1, 2.3, 1.6, .3)]);
+    ownA.mode = 'upset'; ownB.mode = 'look';
     await caption('“You have GOT to be kidding me.”', 2.1);
     await caption('“Who do I even call for this?”', 1.8);
     say('One call to 4 State.', 'Calling');
+    ownA.mode = 'phone'; ownA.R.hand.add(phone); phone.position.set(0, -.02, .05);
     callSt.textContent = 'calling…'; call.classList.remove('ok'); call.classList.add('on');
-    await tw.wait(2.0); callSt.textContent = 'On our way. See you in the morning.'; call.classList.add('ok'); ys.textContent = 'Booked';
-    await tw.wait(2.2); call.classList.remove('on'); await tw.wait(.4);
+    await tw.wait(2.0); callSt.textContent = 'On our way. See you in an hour.'; call.classList.add('ok'); ys.textContent = 'Booked';
+    await tw.wait(2.0); call.classList.remove('on'); ownA.R.hand.remove(phone); ownA.mode = 'idle';
+    await Promise.all([walkTo(tw, ownA, -11, 1.6, 2.2), walkTo(tw, ownB, -11.8, 2.4, 2.2)]);
+    owners.forEach((q) => (q.g.visible = false));
   }
-  async function nextMorning() {
-    fade.classList.add('on'); await tw.wait(.8);
-    setLight(PR.morning, PR.morning, 0); phase = 'morning'; scene.environment = ENV.morning; trees.material = treeDay;
-    camHome(); camCur.pos.copy(cam.pos); camCur.look.copy(cam.look);
-    say('Next morning.', 'Wednesday');
-    await tw.wait(1.6); fade.classList.remove('on'); await tw.wait(.6);
-    // truck rolls in, crew hops out
-    say('The crew shows up.', 'On site');
+  async function crewArrives() {
+    await card('An hour later', async () => { camHome(); camCur.pos.copy(cam.pos); camCur.look.copy(cam.look); say('The crew shows up.', 'On site'); });
     rig.visible = true; rig.position.x = -26; lightsOn(false); camTo([2.2, 2.3, 7.6], [2.2, .9, -2]);
     let lx = rig.position.x; const park = 5.55;
     await tw.add(2.4, (e) => { rig.position.x = -26 + (park + 26) * e; spinWheels(rig.position.x - lx); lx = rig.position.x; }, ease.out);
     isaac.g.position.set(park + .3, 0, -1.6); chay.g.position.set(park - 1.0, 0, -1.6); crew.forEach((q) => { q.g.visible = true; q.mode = 'idle'; });
-    await Promise.all([walkTo(tw, isaac, -4.3, .9, 1.8, faceTo({ g: { position: new THREE.Vector3(-4.3, 0, .9) } }, 0, 0)), walkTo(tw, chay, 2.0, -.85, 1.8)]);
+    await Promise.all([walkTo(tw, isaac, -4.3, .9, 1.8, .9), walkTo(tw, chay, 2.0, -.85, 1.8)]);
     camHome();
   }
   const cutX = [-1.5, 0, 1.5], cutDone = [0, 0, 0];
@@ -626,7 +643,7 @@ function stormScene(el) {
   }
   async function play() {
     for (;;) {
-      await strike(); await tw.wait(.3); await homeowner(); await nextMorning();
+      await strike(); await tw.wait(.6); await morning(); await homeowner(); await crewArrives();
       for (const i of [1, 0, 2]) await cut(i);
       tiles[0].classList.add('on'); say('Cut to size.', 'Cut'); scene.attach(saw); saw.visible = false;
       await walkTo(tw, chay, 2.2, -.9, 2); await load(); await rakeIt(); await leave(); await finale(); reset();
