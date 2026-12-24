@@ -454,9 +454,21 @@ function stormScene(el) {
   [[-2.2, 2.2, 1.3, .55], [2.6, 2.8, 1.7, .6], [-5, .4, 1, .4], [5.4, 1.2, 1.1, .45]].forEach(([x, z, a, b]) => { const p = new THREE.Mesh(new THREE.CircleGeometry(1, 40), puddleMat); p.rotation.x = -Math.PI / 2; p.scale.set(a, b, 1); p.position.set(x, .006, z); p.receiveShadow = true; scene.add(p); });
   const bladeGeo = new THREE.PlaneGeometry(.035, .24, 1, 2); bladeGeo.translate(0, .12, 0);
   { const p = bladeGeo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > .2) p.setX(i, 0); }
+  const bladeBase = [];
   const blades = new THREE.InstancedMesh(bladeGeo, new THREE.MeshStandardMaterial({ roughness: .8, side: THREE.DoubleSide }), 4200);
-  { const d = new THREE.Object3D(), c = new THREE.Color(); for (let i = 0; i < 4200; i++) { d.position.set(R(-11, 11), 0, R(-4, 3.8)); d.rotation.set(R(-.25, .25), R(0, 6.28), R(-.25, .25)); d.scale.set(1, R(.5, 1.1), 1); d.updateMatrix(); blades.setMatrixAt(i, d.matrix); blades.setColorAt(i, c.setHSL(R(.2, .28), R(.4, .6), R(.12, .24))); } }
+  { const d = new THREE.Object3D(), c = new THREE.Color(); for (let i = 0; i < 4200; i++) { d.position.set(R(-11, 11), 0, R(-4, 3.8)); d.rotation.set(R(-.25, .25), R(0, 6.28), R(-.25, .25)); d.scale.set(1, R(.5, 1.1), 1); d.updateMatrix(); blades.setMatrixAt(i, d.matrix); bladeBase.push({ x: d.position.x, m: d.matrix.clone(), cut: (() => { const o = d.clone(); o.scale.y = .12; o.updateMatrix(); return o.matrix.clone(); })() }); blades.setColorAt(i, c.setHSL(R(.2, .28), R(.4, .6), R(.12, .24))); } }
   blades.receiveShadow = true; scene.add(blades);
+  const bladeOrder = bladeBase.map((b, i) => i).sort((a, b) => bladeBase[b].x - bladeBase[a].x); let bladeCut = 0;
+  const cutTo = (x) => { let ch = false; while (bladeCut < bladeOrder.length && bladeBase[bladeOrder[bladeCut]].x > x) { const i = bladeOrder[bladeCut++]; blades.setMatrixAt(i, bladeBase[i].cut); ch = true; } if (ch) blades.instanceMatrix.needsUpdate = true; };
+  const growBack = () => { bladeBase.forEach((b, i) => blades.setMatrixAt(i, b.m)); blades.instanceMatrix.needsUpdate = true; bladeCut = 0; };
+  // push mower
+  const pmower = new THREE.Group();
+  { const red = new THREE.MeshPhysicalMaterial({ color: 0xc8322a, roughness: .35, clearcoat: .8 });
+    pmower.add(box(.55, .16, .5, red, .06, 0, .2, 0)); const eng = new THREE.Mesh(new THREE.CylinderGeometry(.13, .15, .2, 20), M.dark); eng.position.set(0, .38, 0); pmower.add(eng);
+    for (const x of [-.22, .22]) for (const z of [-.24, .24]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .05, 16), M.dark); w.rotation.x = Math.PI / 2; w.position.set(x, .08, z); pmower.add(w); }
+    for (const z of [-.2, .2]) { const h = box(.85, .03, .03, M.dark, 0, -.55, .55, z); h.rotation.z = -.75; pmower.add(h); }
+    pmower.add(box(.03, .03, .44, M.dark, 0, -.85, .86, 0));
+    pmower.traverse((q) => { if (q.isMesh) q.castShadow = true; }); pmower.visible = false; scene.add(pmower); }
   const trees = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 9), new THREE.MeshBasicMaterial({ color: 0x0b110d, fog: false }), 220);
   { const d = new THREE.Object3D(); for (let i = 0; i < 220; i++) { const h = R(5, 10); d.position.set(R(-50, 50), h / 2 - .5, R(-24, -36)); d.scale.set(R(1.4, 2.6), h, R(1.4, 2.6)); d.updateMatrix(); trees.setMatrixAt(i, d.matrix); } } scene.add(trees);
   const treeDay = new THREE.MeshStandardMaterial({ color: 0x24361f, roughness: 1 }), treeNight = trees.material;
@@ -720,11 +732,29 @@ function stormScene(el) {
       const xa = -9 + 18.5 * e;
       isaac.g.position.set(xa, 0, 1.5); chay.g.position.set(xa - .8, 0, 2.6); isaac.g.rotation.y = chay.g.rotation.y = Math.PI / 2; isaac.ph = chay.ph = k * 18.5 * 4.2;
       [[rakeA, isaac], [rakeB, chay]].forEach(([r, q]) => { const pull = Math.sin(q.ph); r.position.set(q.g.position.x + .25 + pull * .28, 1.05 + Math.max(0, pull) * .06, q.g.position.z); r.rotation.set(.66 - Math.max(0, pull) * .06, Math.PI / 2, 0); });
-      clipPlane.constant = xa + 1.65; cam.look.x = xa * .3;
+      cam.look.x = xa * .3;
       canopyLeaves.forEach((l) => { if (l.userData.gone || !l.visible) return; const w = l.getWorldPosition(new THREE.Vector3()); if (w.x < xa + 1.65) { l.userData.gone = 1; const f = l.position.clone(); tw.add(.7, (q) => { l.position.set(f.x + q * 2.2, f.y * (1 - q) + Math.sin(q * Math.PI) * .4, f.z - q * .4); l.scale.setScalar(1 - q * .9); }, ease.out).then(() => (l.visible = false)); } });
       debris.forEach((d) => { if (!d.userData.gone && d.position.x < xa + 1.65) { d.userData.gone = 1; const f = d.position.clone(); tw.add(.8, (q) => { d.position.set(f.x + q * 2.5, f.y + Math.sin(q * Math.PI) * .6, f.z - q * .5); d.scale.multiplyScalar(.96); }, ease.out).then(() => (d.visible = false)); } });
     }, (t) => t);
     rakeA.visible = rakeB.visible = false; crew.forEach((q) => (q.mode = 'idle'));
+  }
+  async function mowIt() {
+    say('Fresh cut.', 'Mowing');
+    const z0 = 1.2;
+    await walkTo(tw, isaac, 11.4, z0, 2.4, -Math.PI / 2);
+    pmower.visible = true; isaac.mode = 'carrywalk'; isaac.armA = -.9; isaac.cr = 0;
+    const chayGo = walkTo(tw, chay, rig.position.x - .2, -1.6, 1.8);
+    camTo([0, 2.4, 8.6], [0, .4, .6]);
+    let hum = 0;
+    await tw.add(4.6, (e, k) => {
+      const x = 11.4 - 23.4 * e;
+      isaac.g.position.set(x, 0, z0); isaac.g.rotation.y = -Math.PI / 2; isaac.ph = k * 23.4 * 4.2;
+      pmower.position.set(x - 1.2, Math.sin(k * 90) * .004, z0); pmower.rotation.y = Math.PI;
+      const front = x - 1.5; cutTo(front); clipPlane.normal.set(1, 0, 0); clipPlane.constant = -front; cam.look.x = x * .3;
+      if ((hum += 1) % 3 === 0) chips.emit(new THREE.Vector3(x - .9, .12, z0 + .3), new THREE.Vector3(R(-.4, .2), R(.4, .9), R(.6, 1.2)), .5, [0x5c8a35, 0x74a042, 0x4a7a2c][(rnd() * 3) | 0], .7, 1.2);
+    }, (t) => t);
+    cutTo(-99); clipPlane.normal.set(-1, 0, 0); clipPlane.constant = 30; pmower.visible = false; isaac.mode = 'idle';
+    await chayGo;
   }
   async function leave() {
     say('Hauled off.', 'Done');
@@ -755,7 +785,7 @@ function stormScene(el) {
     pieces.forEach((p) => { scene.attach(p); p.position.copy(p.userData.home); p.rotation.set(0, 0, 0); });
     bundles.splice(0).forEach((g) => g.removeFromParent());
     debris.forEach((d) => { scene.add(d); d.position.copy(d.userData.home); d.rotation.copy(d.userData.rot); d.scale.copy(d.userData.sc); d.visible = true; d.userData.gone = 0; });
-    clipPlane.constant = -30; rig.position.set(-26, 0, -2.7); rig.visible = false; lightsOn(true); crew.forEach((q) => { q.g.visible = false; q.mode = 'idle'; });
+    clipPlane.normal.set(-1, 0, 0); clipPlane.constant = -30; growBack(); pmower.visible = false; rig.position.set(-26, 0, -2.7); rig.visible = false; lightsOn(true); crew.forEach((q) => { q.g.visible = false; q.mode = 'idle'; });
     spk.forEach((s) => (s.material.opacity = 0)); trees.material = treeNight; owners.forEach((q) => { q.g.visible = false; q.mode = 'idle'; }); sawHeld = false; saw.visible = false;
     setLight(PR.night, PR.night, 0); phase = 'night'; scene.environment = ENV.night;
   }
@@ -763,7 +793,7 @@ function stormScene(el) {
     for (;;) {
       await strike(); await tw.wait(.6); await morning(); await homeowner(); await crewArrives();
       for (const i of [1, 0, 2]) await cut(i);
-      tiles[0]?.classList.add('on'); say('Cut to size.', 'Cut'); sawHeld = false; saw.visible = false; await load(); await pickUp(); await rakeIt(); await leave(); await finale(); reset();
+      tiles[0]?.classList.add('on'); say('Cut to size.', 'Cut'); sawHeld = false; saw.visible = false; await load(); await pickUp(); await rakeIt(); await mowIt(); await leave(); await finale(); reset();
     }
   }
   let started = location.search.includes('debug3d') ? 1 : 0; const so = new IntersectionObserver((es) => { if (!started && es[0].isIntersecting) { started = 1; so.disconnect(); setTimeout(play, 350); } }, { rootMargin: '-38% 0px -38% 0px', threshold: 0 }); so.observe(el);
