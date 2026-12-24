@@ -42,7 +42,7 @@ function textures() {
     for (let i = 0; i < 8; i++) { g.strokeStyle = 'rgba(90,55,25,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(c, c); const a = rnd() * 7; g.lineTo(c + Math.cos(a) * c * .8, c + Math.sin(a) * c * .8); g.stroke(); }
   });
   TX.grass = ctex(512, 512, (g, w, h) => { g.fillStyle = '#2a3820'; g.fillRect(0, 0, w, h); noise(g, w, h, 9000, ['#334626', '#1f2b17', '#3f5530', '#26341c', '#4a5f36'], 1, 4); noise(g, w, h, 400, ['#4b3d2a', '#3a3022'], 2, 6, .5); }, { rep: [26, 26] });
-  TX.mow = ctex(256, 256, (g, w, h) => { for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#3f5a2c' : '#4f6e37'; g.fillRect(i * w / 4, 0, w / 4, h); } noise(g, w, h, 3000, ['#5d7d42', '#365026'], 1, 3, .5); }, { rep: [14, 20] });
+  TX.mow = ctex(256, 256, (g, w, h) => { for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#3f5a2c' : '#4f6e37'; g.fillRect(i * w / 4, 0, w / 4, h); } }, { rep: [14, 20] });
   TX.fabric = ctex(256, 256, (g, w, h) => { g.fillStyle = '#8c7d68'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 3) { g.fillStyle = y % 6 ? 'rgba(0,0,0,.06)' : 'rgba(255,255,255,.05)'; g.fillRect(0, y, w, 1.5); } noise(g, w, h, 4000, ['#7a6c58', '#9a8b76'], 1, 2, .5); }, { rep: [3, 3] });
   TX.quilt = ctex(256, 256, (g, w, h) => { g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(160,150,135,.55)'; g.lineWidth = 2; for (let i = -w; i < w * 2; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); } }, { rep: [3, 2] });
   TX.card = ctex(256, 256, (g, w, h) => { g.fillStyle = '#c9a26b'; g.fillRect(0, 0, w, h); noise(g, w, h, 5000, ['#b8925c', '#d6b27c', '#a8844f'], 1, 2, .6); g.fillStyle = 'rgba(236,220,180,.85)'; g.fillRect(w * .42, 0, w * .16, h); });
@@ -429,7 +429,7 @@ function stormScene(el) {
   const PR = {
     night: { el: -1.2, turb: 12, ray: .8, fog: 0x161c23, fd: .03, hs: 0x7f8ea3, hg: 0x1e2618, hi: 1.25, dc: 0xb3c4dc, di: 1.8, dp: [-6, 8, 5], ex: .9, key: 140, cl: .85, cc: 0x39424d, rain: .32, pud: .55, env: .5, bl: .65 },
     morning: { el: 7, turb: 6, ray: 1.8, fog: 0x8d9aa6, fd: .011, hs: 0xcad8e8, hg: 0x3b4730, hi: 1.05, dc: 0xffd8ad, di: 2.8, dp: [-9, 4.5, 3], ex: .74, key: 0, cl: .4, cc: 0xc9d0d8, rain: 0, pud: .5, env: .7, bl: .22 },
-    sunny: { el: 22, turb: 3.2, ray: 1.3, fog: 0xc9d3d6, fd: .006, hs: 0xe4ecf5, hg: 0x5b6a3a, hi: .55, dc: 0xfff0d2, di: 3.8, dp: [-5, 10, 7], ex: .64, key: 0, cl: .18, cc: 0xffffff, rain: 0, pud: .18, env: .4, bl: .14 },
+    sunny: { el: 22, turb: 3.2, ray: 1.3, fog: 0xc9d3d6, fd: .006, hs: 0xe4ecf5, hg: 0x5b6a3a, hi: .55, dc: 0xfff0d2, di: 3.8, dp: [-5, 10, 7], ex: .64, key: 0, cl: .18, cc: 0xffffff, rain: 0, pud: 0, env: .4, bl: .14 },
   };
   const ca = new THREE.Color(), cb = new THREE.Color();
   function setLight(a, b, e) {
@@ -450,8 +450,8 @@ function stormScene(el) {
   // ground
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: TX.grass, roughness: .92 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), -30);
-  const mow = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), new THREE.MeshStandardMaterial({ map: TX.mow, roughness: .9, clippingPlanes: [clipPlane] })); mow.rotation.x = -Math.PI / 2; mow.position.set(0, .004, 0); mow.receiveShadow = true; scene.add(mow);
-  [[-2.2, 2.2, 1.3, .55], [2.6, 2.8, 1.7, .6], [-5, .4, 1, .4], [5.4, 1.2, 1.1, .45]].forEach(([x, z, a, b]) => { const p = new THREE.Mesh(new THREE.CircleGeometry(1, 40), puddleMat); p.rotation.x = -Math.PI / 2; p.scale.set(a, b, 1); p.position.set(x, .006, z); p.receiveShadow = true; scene.add(p); });
+  const mow = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), new THREE.MeshStandardMaterial({ map: TX.mow, roughness: .9, clippingPlanes: [clipPlane] })); mow.rotation.x = -Math.PI / 2; mow.position.set(0, .004, 0); mow.receiveShadow = true; scene.add(mow);
+  const puds = []; [[-2.2, 2.2, 1.3, .55], [2.6, 2.8, 1.7, .6], [-5, .4, 1, .4], [5.4, 1.2, 1.1, .45]].forEach(([x, z, a, b]) => { const p = new THREE.Mesh(new THREE.CircleGeometry(1, 40), puddleMat); p.rotation.x = -Math.PI / 2; p.scale.set(a, b, 1); p.position.set(x, .006, z); p.receiveShadow = true; p.userData.s = p.scale.clone(); scene.add(p); puds.push(p); });
   const bladeGeo = new THREE.PlaneGeometry(.035, .24, 1, 2); bladeGeo.translate(0, .12, 0);
   { const p = bladeGeo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > .2) p.setX(i, 0); }
   const bladeBase = [];
@@ -750,10 +750,12 @@ function stormScene(el) {
       const x = 11.4 - 23.4 * e;
       isaac.g.position.set(x, 0, z0); isaac.g.rotation.y = -Math.PI / 2; isaac.ph = k * 23.4 * 4.2;
       pmower.position.set(x - 1.2, Math.sin(k * 90) * .004, z0); pmower.rotation.y = Math.PI;
-      const front = x - 1.5; cutTo(front); clipPlane.normal.set(1, 0, 0); clipPlane.constant = -front; cam.look.x = x * .3;
+      const front = x - 1.5; cutTo(front);
+      puds.forEach((p) => { if (p.visible && p.position.x > front - p.scale.x) { const f = Math.min(1, (p.position.x + p.scale.x - front) / (p.scale.x * 2)); p.scale.set(p.userData.s.x * (1 - f), p.userData.s.y * (1 - f), 1); if (f >= 1) p.visible = false; } });
+      debris.forEach((d) => { if (d.visible && d.parent === scene && d.position.x > front) d.visible = false; }); clipPlane.normal.set(1, 0, 0); clipPlane.constant = -front; cam.look.x = x * .3;
       if ((hum += 1) % 3 === 0) chips.emit(new THREE.Vector3(x - .9, .12, z0 + .3), new THREE.Vector3(R(-.4, .2), R(.4, .9), R(.6, 1.2)), .5, [0x5c8a35, 0x74a042, 0x4a7a2c][(rnd() * 3) | 0], .7, 1.2);
     }, (t) => t);
-    cutTo(-99); clipPlane.normal.set(-1, 0, 0); clipPlane.constant = 30; pmower.visible = false; isaac.mode = 'idle';
+    cutTo(-99); puds.forEach((p) => (p.visible = false)); debris.forEach((d) => { if (d.parent === scene) d.visible = false; }); clipPlane.normal.set(-1, 0, 0); clipPlane.constant = 30; pmower.visible = false; isaac.mode = 'idle';
     await chayGo;
   }
   async function leave() {
@@ -785,7 +787,7 @@ function stormScene(el) {
     pieces.forEach((p) => { scene.attach(p); p.position.copy(p.userData.home); p.rotation.set(0, 0, 0); });
     bundles.splice(0).forEach((g) => g.removeFromParent());
     debris.forEach((d) => { scene.add(d); d.position.copy(d.userData.home); d.rotation.copy(d.userData.rot); d.scale.copy(d.userData.sc); d.visible = true; d.userData.gone = 0; });
-    clipPlane.normal.set(-1, 0, 0); clipPlane.constant = -30; growBack(); pmower.visible = false; rig.position.set(-26, 0, -2.7); rig.visible = false; lightsOn(true); crew.forEach((q) => { q.g.visible = false; q.mode = 'idle'; });
+    clipPlane.normal.set(-1, 0, 0); clipPlane.constant = -30; growBack(); pmower.visible = false; puds.forEach((p) => { p.visible = true; p.scale.copy(p.userData.s); }); rig.position.set(-26, 0, -2.7); rig.visible = false; lightsOn(true); crew.forEach((q) => { q.g.visible = false; q.mode = 'idle'; });
     spk.forEach((s) => (s.material.opacity = 0)); trees.material = treeNight; owners.forEach((q) => { q.g.visible = false; q.mode = 'idle'; }); sawHeld = false; saw.visible = false;
     setLight(PR.night, PR.night, 0); phase = 'night'; scene.environment = ENV.night;
   }
