@@ -130,14 +130,16 @@ function pickup() {
 }
 
 function chainsaw() {
+  // origin = rear handle grip. bar points forward along +z
   const g = new THREE.Group();
-  g.add(box(.55, .32, .26, M.orange, .06, 0, .64, 0));
-  g.add(box(.3, .08, .27, M.dark, .02, .05, .82, 0));
-  const th = new THREE.Mesh(new THREE.TorusGeometry(.17, .025, 8, 20, Math.PI), M.dark); th.position.set(-.02, .82, 0); g.add(th);
-  g.add(box(.26, .07, .07, M.dark, .02, .4, .66, 0));
-  g.add(box(.1, 1.0, .03, M.bar, .02, 0, .06, 0));
-  const ch = box(.12, 1.04, .036, M.chain, .02, 0, .06, 0); g.add(ch);
-  g.userData.chain = ch;
+  g.add(box(.2, .24, .42, M.orange, .05, 0, -.02, .3));           // engine body
+  g.add(box(.18, .07, .3, M.dark, .02, 0, .12, .3));              // top cover
+  g.add(box(.05, .05, .22, M.dark, .02, 0, 0, .05));              // rear handle grip
+  g.add(box(.05, .12, .05, M.dark, .01, 0, -.05, -.05));          // rear handle loop
+  const th = new THREE.Mesh(new THREE.TorusGeometry(.13, .02, 8, 18, Math.PI), M.dark); th.position.set(0, .1, .36); g.add(th); // wrap-around front handle
+  g.add(box(.025, .1, .95, M.bar, .02, 0, -.06, .98));            // guide bar
+  const ch = box(.032, .115, .98, M.chain, .02, 0, -.06, .98); g.add(ch);
+  g.userData.chain = ch; g.userData.front = new THREE.Vector3(.11, .1, .36);
   return g;
 }
 
@@ -232,11 +234,11 @@ function person({ shirt, pants, hat, hatColor = 0xc4913f, skin = 0xc99a73, hair 
   p.reset(); return p;
 }
 const faceTo = (p, x, z) => Math.atan2(x - p.g.position.x, z - p.g.position.z);
-function walkTo(tw, p, x, z, spd = 1.5, faceAfter = null, mode = 'walk', endMode = 'idle') {
+function walkTo(tw, p, x, z, spd = 1.5, faceAfter = null, mode = 'walk', endMode = 'idle', lock = false) {
   const sx = p.g.position.x, sz = p.g.position.z, d = Math.hypot(x - sx, z - sz); if (d < .02) { if (faceAfter != null) p.g.rotation.y = faceAfter; p.mode = endMode; return Promise.resolve(); }
   const ry0 = p.g.rotation.y, ry = Math.atan2(x - sx, z - sz); let dr = ((ry - ry0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
   p.mode = mode;
-  return tw.add(d / spd, (e, k) => { p.g.position.set(sx + (x - sx) * k, 0, sz + (z - sz) * k); p.g.rotation.y = ry0 + dr * Math.min(1, k * 5); p.ph = k * d * 4.2; }, (t) => t).then(() => { p.mode = endMode; if (faceAfter != null) p.g.rotation.y = faceAfter; });
+  return tw.add(d / spd, (e, k) => { p.g.position.set(sx + (x - sx) * k, 0, sz + (z - sz) * k); if (!lock) p.g.rotation.y = ry0 + dr * Math.min(1, k * 5); p.ph = k * d * 4.2; }, (t) => t).then(() => { p.mode = endMode; if (faceAfter != null) p.g.rotation.y = faceAfter; });
 }
 const turnTo = (tw, p, ry, dur = .3) => { const r0 = p.g.rotation.y; let dr = ((ry - r0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return tw.add(dur, (e) => (p.g.rotation.y = r0 + dr * e)); };
 const throwAnim = (tw, p, dur = .9) => { p.mode = 'throw'; return tw.add(dur, (e, k) => (p.k = k), (t) => t).then(() => (p.mode = 'idle')); };
@@ -323,11 +325,18 @@ function junkScene(el) {
     await tw.add(.35, (e) => who.forEach((q) => { q.cr = .7 * e; q.armA = -.5 - .2 * e; }));
     const yaw0 = o.rotation.y, carryY = both ? .42 : .55;
     await tw.add(.45, (e) => { who.forEach((q) => { q.cr = .7 * (1 - e); q.armA = -.7 - .25 * e; }); o.position.y = carryY * e; o.rotation.y = yaw0 * (1 - e); }, ease.inOut);
-    // carry it to the near side of the trailer
+    // carry it around to the side of the trailer it goes on
     carry = { o, who, y: carryY };
-    const loadZ = 1.0 + f[2] / 2 + .35;
-    if (both) { await Promise.all([turnTo(tw, isaac, 0, .25), turnTo(tw, chay, 0, .25)]); await Promise.all([walkTo(tw, isaac, slot.x + half, loadZ, 1.3, Math.PI, 'carrywalk', 'carry'), walkTo(tw, chay, slot.x - half, loadZ, 1.3, Math.PI, 'carrywalk', 'carry')]); }
-    else await walkTo(tw, who[0], slot.x, loadZ + .5, 1.4, Math.PI, 'carrywalk', 'carry');
+    const side = slot.z < 0 ? -1 : 1, loadZ = side * (1.0 + f[2] / 2 + .32);
+    const path = [];
+    const nowZ = (both ? (isaac.g.position.z + chay.g.position.z) / 2 : o.position.z);
+    if (side < 0 && nowZ > -1) { const wx = -2.75 - (both ? half : .6); path.push([wx, 1.9 + (both ? 0 : 0)], [wx, -1.95 - f[2] / 2]); }
+    path.push([slot.x, loadZ]);
+    for (const [cx, cz] of path) {
+      if (both) await Promise.all([walkTo(tw, isaac, cx + half, cz, 1.25, null, 'carrywalk', 'carry', true), walkTo(tw, chay, cx - half, cz, 1.25, null, 'carrywalk', 'carry', true)]);
+      else { const q = who[0], dx = cx - o.position.x, dz = cz - o.position.z, dl = Math.hypot(dx, dz) || 1; await walkTo(tw, q, cx - dx / dl * .5, cz - dz / dl * .5, 1.4, null, 'carrywalk', 'carry'); }
+    }
+    if (!both) { const q = who[0]; await turnTo(tw, q, side > 0 ? Math.PI : 0, .25); q.g.position.set(slot.x, 0, loadZ + side * .5); }
     carryUpdate(); carry = null;
     // lift it over the rail and set it down
     const st = o.position.clone(), clear = 1.24, dur = light.has(i) ? .55 : .9;
@@ -393,6 +402,7 @@ function stormScene(el) {
   const puddleMat = new THREE.MeshStandardMaterial({ color: 0x46566a, roughness: .06, metalness: .35, transparent: true, opacity: .55 });
   const rainMat = new THREE.LineBasicMaterial({ color: 0xaebfd0, transparent: true, opacity: .32 });
 
+  const houseWin = { m: null };
   // lighting presets
   const PR = {
     night: { el: -1.2, turb: 12, ray: .8, fog: 0x161c23, fd: .03, hs: 0x7f8ea3, hg: 0x1e2618, hi: 1.25, dc: 0xb3c4dc, di: 1.8, dp: [-6, 8, 5], ex: .9, key: 140, cl: .85, cc: 0x39424d, rain: .32, pud: .55, env: .5, bl: .65 },
@@ -407,7 +417,7 @@ function stormScene(el) {
     C('fog', scene.fog.color); scene.fog.density = L('fd'); C('hs', hemi.color); C('hg', hemi.groundColor); hemi.intensity = L('hi');
     C('dc', dir.color); dir.intensity = L('di'); dir.position.set(a.dp[0] + (b.dp[0] - a.dp[0]) * e, a.dp[1] + (b.dp[1] - a.dp[1]) * e, a.dp[2] + (b.dp[2] - a.dp[2]) * e);
     renderer.toneMappingExposure = L('ex'); keyS.intensity = L('key'); cloudMat.opacity = L('cl'); C('cc', cloudMat.color); rainMat.opacity = L('rain'); puddleMat.opacity = L('pud');
-    scene.environmentIntensity = L('env'); S.bp.strength = L('bl');
+    scene.environmentIntensity = L('env'); S.bp.strength = L('bl'); if (houseWin.m) houseWin.m.emissiveIntensity = (a.key ? 1.4 : 0) * (1 - e) + (b.key ? 1.4 : 0) * e;
   }
   const envOf = (p) => { setLight(p, p, 0); const s2 = new THREE.Scene(); const sk = new Sky(); sk.scale.setScalar(1000); for (const k in U) if (sk.material.uniforms[k]) sk.material.uniforms[k].value = U[k].value.clone ? U[k].value.clone() : U[k].value; s2.add(sk); return pm.fromScene(s2).texture; };
   const ENV = { night: envOf(PR.night), morning: envOf(PR.morning), sunny: envOf(PR.sunny) };
@@ -429,6 +439,24 @@ function stormScene(el) {
   { const d = new THREE.Object3D(); for (let i = 0; i < 220; i++) { const h = R(5, 10); d.position.set(R(-50, 50), h / 2 - .5, R(-24, -36)); d.scale.set(R(1.4, 2.6), h, R(1.4, 2.6)); d.updateMatrix(); trees.setMatrixAt(i, d.matrix); } } scene.add(trees);
   const treeDay = new THREE.MeshStandardMaterial({ color: 0x24361f, roughness: 1 }), treeNight = trees.material;
 
+  // corner of the homeowners' house, far left
+  const house = new THREE.Group(); scene.add(house);
+  { const siding = new THREE.MeshStandardMaterial({ map: ctex(256, 256, (g, w, h) => { g.fillStyle = '#c3cbd1'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, y + 13, w, 3); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, y, w, 2); } }, { rep: [4, 3] }), roughness: .85 });
+    const trim = new THREE.MeshStandardMaterial({ color: 0xf2f2ef, roughness: .6 }), roof = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: .9 });
+    const winMat = new THREE.MeshStandardMaterial({ color: 0x1c2430, roughness: .1, metalness: .4, emissive: 0xffb45a, emissiveIntensity: 0 });
+    houseWin.m = winMat;
+    house.add(box(10, 3.0, 8, siding, 0, -9.9, 1.5, -6.0));                 // body: corner at x -4.9, z -2
+    house.add(box(10.6, .25, 8.6, roof, .03, -9.9, 3.1, -6.0));            // roof edge
+    const rf = box(10.6, .2, 5.0, roof, .03, -9.9, 3.9, -4.3); rf.rotation.x = .42; house.add(rf);
+    house.add(box(.14, 3.0, .14, trim, .02, -4.88, 1.5, -1.98));           // corner board
+    house.add(box(10, .35, .1, new THREE.MeshStandardMaterial({ color: 0x6b6f73, roughness: 1 }), 0, -9.9, .17, -1.96)); // foundation
+    for (const x of [-7.6, -10.4]) { house.add(box(1.1, 1.2, .08, winMat, .02, x, 1.75, -1.97)); house.add(box(1.3, .1, .12, trim, .01, x, 1.1, -1.94)); house.add(box(1.3, .1, .12, trim, .01, x, 2.4, -1.94)); }
+    house.add(box(.06, 1.2, 1.1, winMat, .02, -4.87, 1.75, -4.2)); house.add(box(.1, .1, 1.3, trim, .01, -4.84, 1.1, -4.2));
+    house.add(box(.95, 2.05, .08, trim, .02, -5.9, 1.25, -1.96));          // back door
+    house.add(box(.5, .55, .03, winMat, .01, -5.9, 1.65, -1.91));
+    house.add(box(1.5, .18, .9, new THREE.MeshStandardMaterial({ color: 0x9a9a98, roughness: 1 }), .02, -5.9, .09, -1.5)); // stoop
+    house.add(box(.08, 3.0, .08, trim, .02, -4.82, 1.5, -1.9));            // downspout
+    house.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); }
   // log pieces + standing tree
   const LR = .42, PL = 1.5, xs = [-2.25, -.75, .75, 2.25];
   const pieces = xs.map((x, k) => {
@@ -445,6 +473,7 @@ function stormScene(el) {
   const canopy = new THREE.Group(); treeG.add(canopy);
   for (let i = 0; i < 70; i++) { const l = new THREE.Mesh(new THREE.IcosahedronGeometry(R(.18, .42), 1), rnd() < .5 ? M.leaf : M.leaf2); l.position.set(R(-6.9, -5.2), R(.3, 2.1), R(-1, 1)); l.castShadow = true; l.userData.home = l.position.clone(); canopy.add(l); }
   for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.03, .08, R(1.2, 1.8), 8), M.bark); b.position.set(-5.9 + R(-.4, .4), .9, R(-.4, .4)); b.rotation.set(R(-.6, .6), 0, R(.6, 1.2)); b.castShadow = true; canopy.add(b); }
+  const canopyAll = [...canopy.children];
   const boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 4.4, 6), toneMapped: false });
   const glowMat = new THREE.MeshBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false });
   function makeBolt(top) {
@@ -464,7 +493,7 @@ function stormScene(el) {
   rainGeo.setAttribute('position', new THREE.BufferAttribute(rp, 3));
   const rain = new THREE.LineSegments(rainGeo, rainMat); rain.frustumCulled = false; scene.add(rain);
 
-  const saw = chainsaw(); saw.visible = false; saw.rotation.y = .35; scene.add(saw);
+  const saw = chainsaw(); saw.visible = false; scene.add(saw);
   const chips = particles(scene, 320, new THREE.BoxGeometry(.035, .012, .025), new THREE.MeshStandardMaterial({ roughness: .9 }));
   const mist = particles(scene, 90, new THREE.IcosahedronGeometry(.06, 0), new THREE.MeshStandardMaterial({ color: 0xe9d2a6, roughness: 1, transparent: true, opacity: .4 }));
 
@@ -505,7 +534,7 @@ function stormScene(el) {
   // ---------- story beats ----------
   async function strike() {
     pieces.forEach((p) => treeG.attach(p)); treeG.rotation.set(0, 0, -Math.PI / 2); canopy.visible = true;
-    canopy.children.forEach((l) => { if (l.userData.home) l.position.copy(l.userData.home); if (l.userData.p0) { l.position.copy(l.userData.p0); l.rotation.copy(l.userData.r0); } l.scale.setScalar(1); l.visible = true; l.userData.gone = 0; });
+    canopyAll.forEach((l) => { if (l.parent !== canopy) canopy.add(l); }); canopy.children.forEach((l) => { if (l.userData.home) l.position.copy(l.userData.home); if (l.userData.p0) { l.position.copy(l.userData.p0); l.rotation.copy(l.userData.r0); } l.scale.setScalar(1); l.visible = true; l.userData.gone = 0; });
     say('Storm rolling in.', 'Tuesday night');
     camTo([.2, 3.8, 15], [2.2, 3.9, 0]); camCur.pos.copy(cam.pos); camCur.look.copy(cam.look);
     await tw.wait(1.4);
@@ -533,8 +562,8 @@ function stormScene(el) {
   }
   async function homeowner() {
     say('Homeowner walks out to this.', 'Uh oh');
-    ownA.g.position.set(-6.5, 0, 1.6); ownB.g.position.set(-7.2, 0, 2.4); owners.forEach((q) => { q.g.visible = true; q.mode = 'idle'; });
-    await Promise.all([walkTo(tw, ownA, -2.3, 1.7, 1.7, .1), walkTo(tw, ownB, -3.1, 2.3, 1.7, .3)]);
+    ownA.g.position.set(-5.9, 0, -1.3); ownB.g.position.set(-5.9, 0, -1.3); ownA.g.rotation.y = ownB.g.rotation.y = 0; owners.forEach((q) => { q.g.visible = true; q.mode = 'idle'; }); ownB.g.visible = false;
+    const pa = walkTo(tw, ownA, -2.6, 1.5, 1.6, .5); await tw.wait(.7); ownB.g.visible = true; await Promise.all([pa, walkTo(tw, ownB, -3.6, 2.0, 1.6, .5)]);
     ownA.mode = 'upset'; ownB.mode = 'look';
     await caption('“You have GOT to be kidding me.”', 2.1);
     await caption('“Who do I even call for this?”', 1.8);
@@ -543,7 +572,7 @@ function stormScene(el) {
     callSt.textContent = 'calling…'; call.classList.remove('ok'); call.classList.add('on');
     await tw.wait(2.0); callSt.textContent = 'On our way. See you in an hour.'; call.classList.add('ok'); ys.textContent = 'Booked';
     await tw.wait(2.0); call.classList.remove('on'); ownA.R.hand.remove(phone); ownA.mode = 'idle';
-    await Promise.all([walkTo(tw, ownA, -7.5, 1.6, 2.2), walkTo(tw, ownB, -8.2, 2.4, 2.2)]);
+    await Promise.all([walkTo(tw, ownA, -5.9, -1.3, 1.9), walkTo(tw, ownB, -5.9, -1.2, 1.9)]);
     owners.forEach((q) => (q.g.visible = false));
   }
   async function crewArrives() {
@@ -552,34 +581,40 @@ function stormScene(el) {
     let lx = rig.position.x; const park = 5.55;
     await tw.add(2.4, (e) => { rig.position.x = -26 + (park + 26) * e; spinWheels(rig.position.x - lx); lx = rig.position.x; }, ease.out);
     isaac.g.position.set(park + .3, 0, -1.6); chay.g.position.set(park - 1.0, 0, -1.6); crew.forEach((q) => { q.g.visible = true; q.mode = 'idle'; });
-    await Promise.all([walkTo(tw, isaac, -4.3, .9, 1.8, .9), walkTo(tw, chay, 2.0, -.85, 1.8)]);
+    walkTo(tw, isaac, 3.1, -1.25, 1.6, -.6);
     camHome();
   }
   const cutX = [-1.5, 0, 1.5], cutDone = [0, 0, 0];
   const spreadOff = (i) => { let o = 0; for (let c = 0; c < 3; c++) if (cutDone[c] && i > c) o += .14; return o; };
-  const SAW_TH = .65, X = new THREE.Vector3(1, 0, 0);
-  function holdSaw() { saw.visible = true; chay.R.el.add(saw); saw.rotation.set(SAW_TH, 0, 0); const v = new THREE.Vector3(.4, .66, 0).applyAxisAngle(X, SAW_TH); saw.position.set(0, -.26, 0).sub(v); }
-  const tipW = new THREE.Vector3();
-  const sawTip = () => saw.localToWorld(tipW.set(0, -.44, 0));
-  function aimFor(x) { const sp = chay.g.position.clone(), sr = chay.g.rotation.y, sm = chay.mode; chay.g.position.set(x + .5, 0, -.9); chay.g.rotation.y = 0; chay.mode = 'hold'; chay.armA = -.95; chay.cr = .5; chay.pose(0); chay.g.updateMatrixWorld(true); const tip = sawTip().clone(); const tx = chay.g.position.x + (x - tip.x), tz = chay.g.position.z + (.02 - tip.z); chay.g.position.copy(sp); chay.g.rotation.y = sr; chay.mode = sm; chay.pose(0); return [tx, tz]; }
+  // chainsaw held like a person would: right hand on the rear grip, bar forward
+  let sawHeld = false, sawPitch = .9;
+  const handR = new THREE.Vector3();
+  function sawFollow() { if (!sawHeld) return; chay.g.updateMatrixWorld(true); chay.R.hand.getWorldPosition(handR); saw.position.copy(handR); saw.rotation.set(sawPitch, chay.g.rotation.y, 0, 'YXZ'); }
+  function aimFor(x) {
+    const sp = chay.g.position.clone(), sr = chay.g.rotation.y, sm = chay.mode, sa = chay.armA, sc = chay.cr;
+    chay.g.position.set(x + .3, 0, -1.35); chay.g.rotation.y = 0; chay.mode = 'hold'; chay.armA = -.85; chay.cr = .5; chay.pose(0); chay.g.updateMatrixWorld(true);
+    chay.R.hand.getWorldPosition(handR); const tx = x + .3 + (x - handR.x), tz = -1.35 + (-.9 - handR.z);
+    chay.g.position.copy(sp); chay.g.rotation.y = sr; chay.mode = sm; chay.armA = sa; chay.cr = sc; chay.pose(0); return [tx, tz];
+  }
   async function cut(i) {
     const x = cutX[i] + spreadOff(i);
-    if (!saw.visible) holdSaw();
+    if (!sawHeld) { saw.visible = true; sawHeld = true; sawPitch = 1.1; }
     const [tx, tz] = aimFor(x);
-    await walkTo(tw, chay, tx, tz, 1.8, 0);
+    await walkTo(tw, chay, tx, tz, 1.7, 0);
     say('Cutting it up.', `Cut ${cutDone.filter(Boolean).length + 1} of 3`);
-    cam.pos.set(x + 1.6, 1.7, 3.6); cam.look.set(x, .7, -.2);
-    chay.mode = 'hold'; chay.armA = -.3; chay.cr = 0;
-    await tw.add(.45, (e) => (chay.armA = -.3 - 1.25 * e), ease.out);
-    await tw.add(1.0, (e, k) => {
-      chay.armA = -1.55 + .6 * e; chay.cr = .5 * e; chay.g.position.x = tx + Math.sin(k * 140) * .004; shake = .03;
-      chay.pose(0); chay.g.updateMatrixWorld(true); const tip = sawTip();
-      if (tip.y < LR * 2 + .02) { const c = new THREE.Vector3(x, Math.max(.05, tip.y), .25); for (let n = 0; n < 5; n++) chips.emit(c, new THREE.Vector3(R(-.6, .6), R(1.2, 3.2), R(1.2, 3)), .6, [0xd9b47c, 0xc79a5c, 0xeed2a0, 0xa87a44][(rnd() * 4) | 0], 1, 1.8); if (rnd() < .5) mist.emit(c, new THREE.Vector3(0, .6, .8), .5, 0xe9d2a6, 1.4, 1.2); }
+    cam.pos.set(x + 2.0, 1.6, 3.4); cam.look.set(x, .7, -.4);
+    chay.mode = 'hold'; chay.armA = -.35; chay.cr = 0;
+    await tw.add(.4, (e) => { chay.armA = -.35 - .7 * e; sawPitch = 1.1 - .95 * e; }, ease.out);
+    await tw.add(1.05, (e, k) => {
+      chay.armA = -1.05 + .3 * e; chay.cr = .55 * e; sawPitch = .15 + .45 * e; chay.g.position.x = tx + Math.sin(k * 140) * .004; shake = .03;
+      chay.pose(0); sawFollow();
+      const barY = saw.position.y - .06 - Math.tan(sawPitch) * Math.max(0, -saw.position.z);
+      if (barY < LR * 2 + .05) { const c = new THREE.Vector3(x, Math.max(.05, barY), .3); for (let n = 0; n < 5; n++) chips.emit(c, new THREE.Vector3(R(-.6, .6), R(1.2, 3.2), R(1.2, 3)), .6, [0xd9b47c, 0xc79a5c, 0xeed2a0, 0xa87a44][(rnd() * 4) | 0], 1, 1.8); if (rnd() < .5) mist.emit(c, new THREE.Vector3(0, .6, .8), .5, 0xe9d2a6, 1.4, 1.2); }
       M.chain.map.offset.y -= .08;
     }, (t) => t);
     shake = 0; cutDone[i] = 1;
     pieces.forEach((p, k) => { if (k > i) { const from = p.position.x; tw.add(.5, (e) => (p.position.x = from + .14 * e), ease.back); } });
-    await tw.add(.45, (e) => { chay.armA = -.95 + .65 * e; chay.cr = .5 * (1 - e); }, ease.inOut);
+    await tw.add(.4, (e) => { chay.armA = -.75 + .4 * e; chay.cr = .55 * (1 - e); sawPitch = .6 + .5 * e; }, ease.inOut);
     chay.mode = 'idle'; camHome();
   }
   async function load() {
@@ -614,6 +649,35 @@ function stormScene(el) {
     pieces.forEach((p) => rig.attach(p));
     ys.textContent = 'Loaded'; tiles[1]?.classList.add('on');
   }
+  async function pickUp() {
+    say('Picking up the limbs.', 'Cleanup');
+    const limbs = [...canopy.children.filter((b) => !b.userData.home), ...debris.filter((d) => d.geometry.type === 'CylinderGeometry').slice(0, 6)];
+    const trailerX = rig.position.x + TR.g.position.x;
+    const lists = [limbs.filter((_, n) => n % 2 === 0), limbs.filter((_, n) => n % 2 === 1)];
+    camTo([-.2, 2.4, 7.4], [-.6, .6, -.6]);
+    const run = async (q, list) => {
+      for (const b of list) {
+        const w = b.getWorldPosition(new THREE.Vector3());
+        await walkTo(tw, q, w.x, w.z + .45, 2.0, Math.PI);
+        q.mode = 'carry'; q.armA = -.5; q.cr = 0;
+        await tw.add(.25, (e) => { q.cr = .7 * e; });
+        scene.attach(b); const bp = b.position.clone();
+        await tw.add(.3, (e) => { q.cr = .7 * (1 - e); q.armA = -.5 - .5 * e; b.position.set(bp.x, bp.y + (.9 - bp.y) * e, bp.z); });
+        const dst = new THREE.Vector3(trailerX + R(-1.4, 1.4), TR.bedY + R(.85, 1.0), rig.position.z + R(-.6, .6));
+        const tx = Math.max(-3, Math.min(4.6, dst.x)), tz = rig.position.z + 1.75;
+        const follow = () => { const f = new THREE.Vector3(Math.sin(q.g.rotation.y), 0, Math.cos(q.g.rotation.y)); b.position.set(q.g.position.x + f.x * .45, .9, q.g.position.z + f.z * .45); };
+        const walking = walkTo(tw, q, tx, tz, 1.8, Math.PI, 'carrywalk', 'carry');
+        const tf = tw.add(Math.hypot(tx - q.g.position.x, tz - q.g.position.z) / 1.8, () => follow(), (t) => t);
+        await Promise.all([walking, tf]); follow();
+        const st = b.position.clone(), r0 = b.rotation.clone();
+        q.mode = 'throw'; tw.add(.7, (e, k) => (q.k = k), (t) => t).then(() => (q.mode = 'idle'));
+        await tw.wait(.3);
+        await tw.add(.55, (e, k) => { b.position.lerpVectors(st, dst, e); b.position.y += Math.sin(k * Math.PI) * 1.0; b.rotation.set(r0.x + e * 3, r0.y + e * 2, r0.z); }, (t) => t);
+        b.position.copy(dst); b.rotation.set(Math.PI / 2, R(0, 6), 0); rig.attach(b); b.userData.gone = 1;
+      }
+    };
+    await Promise.all([run(isaac, lists[0]), run(chay, lists[1])]);
+  }
   async function rakeIt() {
     say('Now the cleanup.', 'Raking');
     await Promise.all([walkTo(tw, isaac, -9, 1.5, 2.0), walkTo(tw, chay, -9.6, 2.6, 2.0)]);
@@ -644,11 +708,11 @@ function stormScene(el) {
     camTo([0, 2.6, 9.6], [0, 1.0, -1]);
     await Promise.all([shift('morning', 'sunny', 2.4), tw.add(2.4, (e) => spk.forEach((s, i) => (s.material.opacity = Math.max(0, Math.sin((e * 3 + i * .3) * Math.PI)) * .9 * e)))]);
     // homeowners come out to their clean yard
-    ownA.g.position.set(-6.5, 0, 1.2); ownB.g.position.set(-7.2, 0, 2.0); owners.forEach((q) => { q.g.visible = true; q.mode = 'idle'; });
-    camTo([-.4, 1.7, 6.4], [-.6, 1.0, .9]);
-    await Promise.all([walkTo(tw, ownA, -1.0, 1.1, 1.6, .25), walkTo(tw, ownB, -1.8, 1.7, 1.6, .55)]);
+    ownA.g.position.set(-5.9, 0, -1.3); ownB.g.position.set(-5.9, 0, -1.3); owners.forEach((q) => { q.g.visible = true; q.mode = 'idle'; });
+    camTo([-.8, 1.7, 6.6], [-1.4, 1.0, .5]);
+    await Promise.all([walkTo(tw, ownA, -1.2, 1.1, 1.6, .25), (async () => { await tw.wait(.6); await walkTo(tw, ownB, -2.1, 1.7, 1.6, .55); })()]);
     owners.forEach((q) => (q.mode = 'look'));
-    await caption('“Wait. Where’d the tree go?”', 2.0);
+    await caption('“Those boys did a darn good job.”', 2.0);
     await Promise.all([turnTo(tw, ownA, .2, .3), turnTo(tw, ownB, .3, .3)]);
     ownA.mode = 'cheer'; ownB.mode = 'wave';
     await caption('“Like it never even happened.”', 2.4);
@@ -657,24 +721,23 @@ function stormScene(el) {
   function reset() {
     ys.classList.remove('ok'); tiles.forEach((t) => t.classList.remove('on')); cutDone.fill(0);
     pieces.forEach((p) => { scene.attach(p); p.position.copy(p.userData.home); p.rotation.set(0, 0, 0); });
-    debris.forEach((d) => { d.position.copy(d.userData.home); d.rotation.copy(d.userData.rot); d.scale.copy(d.userData.sc); d.visible = true; d.userData.gone = 0; });
+    debris.forEach((d) => { scene.add(d); d.position.copy(d.userData.home); d.rotation.copy(d.userData.rot); d.scale.copy(d.userData.sc); d.visible = true; d.userData.gone = 0; });
     clipPlane.constant = -30; rig.position.set(-26, 0, -2.7); rig.visible = false; lightsOn(true); crew.forEach((q) => { q.g.visible = false; q.mode = 'idle'; });
-    spk.forEach((s) => (s.material.opacity = 0)); trees.material = treeNight; owners.forEach((q) => { q.g.visible = false; q.mode = 'idle'; }); scene.attach(saw); saw.visible = false;
+    spk.forEach((s) => (s.material.opacity = 0)); trees.material = treeNight; owners.forEach((q) => { q.g.visible = false; q.mode = 'idle'; }); sawHeld = false; saw.visible = false;
     setLight(PR.night, PR.night, 0); phase = 'night'; scene.environment = ENV.night;
   }
   async function play() {
     for (;;) {
       await strike(); await tw.wait(.6); await morning(); await homeowner(); await crewArrives();
       for (const i of [1, 0, 2]) await cut(i);
-      tiles[0]?.classList.add('on'); say('Cut to size.', 'Cut'); scene.attach(saw); saw.visible = false;
-      await walkTo(tw, chay, 2.2, -.9, 2); await load(); await rakeIt(); await leave(); await finale(); reset();
+      tiles[0]?.classList.add('on'); say('Cut to size.', 'Cut'); sawHeld = false; saw.visible = false; await load(); await pickUp(); await rakeIt(); await leave(); await finale(); reset();
     }
   }
   let started = location.search.includes('debug3d') ? 1 : 0; new IntersectionObserver((es) => { if (es[0].isIntersecting && !started) { started = 1; setTimeout(play, 300); } }, { threshold: .4 }).observe(el);
 
   let nextFlash = 3;
   S.tick = (dt, t) => {
-    tw.step(dt); chips.step(dt); mist.step(dt); crew.forEach((q) => q.g.visible && q.pose(t)); owners.forEach((q) => q.g.visible && q.pose(t));
+    tw.step(dt); chips.step(dt); mist.step(dt); crew.forEach((q) => q.g.visible && q.pose(t)); owners.forEach((q) => q.g.visible && q.pose(t)); sawFollow();
     if (rainMat.opacity > .01) { const a = rainGeo.attributes.position.array; for (let i = 0; i < RN; i++) { const o = i * 6; a[o + 1] -= 16 * dt; a[o + 4] -= 16 * dt; a[o] -= .6 * dt; a[o + 3] -= .6 * dt; if (a[o + 4] < 0) { const x = R(-12, 12), y = R(8, 10), z = R(-6, 7); a.set([x, y, z, x - .03, y - .32, z], o); } } rainGeo.attributes.position.needsUpdate = true; rain.visible = true; } else rain.visible = false;
     if (phase === 'night' && !RM) { nextFlash -= dt; if (nextFlash < 0) { nextFlash = R(5, 9); tw.add(.6, (e, k) => { if (phase !== 'night') return; const f = k < .1 ? 1 : k < .2 ? .2 : k < .3 ? .8 : 1 - k; flash.intensity = f * 900; renderer.toneMappingExposure = PR.night.ex + f * .4; }, (q) => q); } }
     clouds.position.x = Math.sin(t * .02) * 10;
